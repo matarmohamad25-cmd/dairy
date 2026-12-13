@@ -49,3 +49,10 @@ button.go{background:var(--primary);border-radius:12px;font-size:13px;box-shadow
 
 .grand{background:radial-gradient(circle at top right,#184E40 0%,#0B241E 100%);border:0;border-radius:16px;box-shadow:var(--shadow-md)}
 .grand .big{font-size:30px}
+
+/* minus sign stays before the number */
+.big.num,.stat-box b.num,.grand-stat b.num,.row-amt.num,.between>.badge.num,summary:not(:has(.person-info))>.badge.num{direction:ltr;unicode-bidi:isolate}
+
+/* no empty cell in forms */
+form .hint{grid-column:1/-1}
+form .hint:empty{display:none}
