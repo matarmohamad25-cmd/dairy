@@ -503,7 +503,12 @@ dialog.ask .no{background:var(--surface-alt);border:1.5px solid var(--border);co
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>')</script>
 <script>
+if(!window.supabase){
+  document.getElementById("app").innerHTML='<div class="msg">تعذّر تحميل المكتبة، جرّب كمان مرة</div>';
+  throw new Error("supabase not loaded");
+}
 const SUPABASE_URL="https://sxesjrchhpjrtaxlcmio.supabase.co";
 const SUPABASE_KEY="sb_publishable_LnRiYgzKaXnN7IonNjmM9w_k02Lh4h0";
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
