@@ -878,9 +878,9 @@ function renderLedger(box){
   const big=el("div","big num "+(todayNet>=0?"in":"ex"),(todayNet>0?"+":"")+money(todayNet));
 
   const bar=el("div","ratio-bar");
-  const bIn=el("div","ratio-in");bIn.style.width=inPct+"%";
-  const bEx=el("div","ratio-ex");bEx.style.width=exPct+"%";
-  bar.append(bIn,bEx);
+    const barIn=el("div","ratio-in");barIn.style.width=inPct+"%";
+  const barEx=el("div","ratio-ex");barEx.style.width=exPct+"%";
+  bar.append(barIn,barEx);
 
   const sGrid=el("div","stats-grid");
   const s1=el("div","stat-box");
