@@ -562,6 +562,7 @@ const EN={
   "المطلوب: ": "Owed: ",
   "سداد ": "Paid ",
   "حذف هالسطر؟": "Delete this line?",
+  "تأكيد تعديل هالسطر؟": "Confirm editing this line?",
   "الدفتر": "Ledger",
   "صار خطأ بالتحميل": "Error while loading",
   "تسجيل الدخول": "Log in",
@@ -634,6 +635,7 @@ const AR={
   "حذف هالحركة؟":"هل تريد حذف هذه العملية؟",
   "هالحركة من أسبوع مسجّل بالأرشيف. أكيد بدك تعدّلها؟":"هذه العملية من أسبوع مؤرشف. هل أنت متأكد من تعديلها؟",
   "حذف هالسطر؟":"هل تريد حذف هذا السجل؟",
+  "تأكيد تعديل هالسطر؟":"هل تريد تأكيد تعديل هذا السجل؟",
   "ما انحفظ، جرب كمان مرة":"تعذّر الحفظ، يرجى المحاولة مجدداً",
   "اكتب مبلغ صحيح":"يرجى إدخال مبلغ صحيح",
   "ما في حركات هالأسبوع، ضيف أول حركة من فوق ↑":"لا توجد عمليات هذا الأسبوع. أضف أول عملية من الأعلى.",
@@ -727,6 +729,7 @@ function hintFor(input,sel){
 }
 const debtSum=l=>l.reduce((s,x)=>s+cv(x.amount,x.cur),0);
 
+let editDebt=null;
 let days={},debts=[],debtsErr=false,tab="ledger",formMode="ex",formDate=key(new Date()),editRow=null,flash=null,intro=true,openW={},openP={};
 
 function ask(msg,cancel){
@@ -1022,6 +1025,12 @@ async function addDebt(row){
   if(error){ask(t("ما انحفظ. تأكد انك شغّلت ملف الديون بـSupabase."));return}
   debts.unshift(data);render();
 }
+async function updDebt(id,fields){
+  const{data,error}=await sb.from("debts").update(fields).eq("id",id).select().single();
+  if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
+  debts=debts.map(x=>x.id===id?data:x);
+  editDebt=null;render();
+}
 async function delDebt(id){
   const{error}=await sb.from("debts").delete().eq("id",id);
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
@@ -1157,7 +1166,26 @@ function renderDebts(box){
     const payEntries=list.filter(x=>Number(x.amount)<0);
 
     const renderEntry=(x)=>{
-      const r=el("div","row"),v=Number(x.amount),isDebt=v>0;
+      const v=Number(x.amount),isDebt=v>0;
+      if(editDebt===x.id){
+        const er=el("div","row edit");
+        const am=el("input");am.type="number";am.step="any";am.value=Math.abs(v);
+        const cs=curSel(x.cur),hn=hintFor(am,cs);
+        const nt=el("input","full");nt.value=x.note||"";nt.placeholder=t("ملاحظة (اختياري)");
+        const sv=el("button","mini dk",t("حفظ")),cn=el("button","mini",t("إلغاء"));
+        sv.type=cn.type="button";
+        cn.onclick=()=>{editDebt=null;render()};
+        sv.onclick=async()=>{
+          const nv=amt_(parseFloat(am.value),cs.value);
+          if(!nv||nv<=0)return ask(t("اكتب مبلغ صحيح"));
+          if(!await ask(t("تأكيد تعديل هالسطر؟"),true))return;
+          await updDebt(x.id,{amount:isDebt?nv:-nv,cur:cs.value,note:nt.value.trim()});
+        };
+        const bar=el("div","btns full");bar.append(sv,cn);
+        er.append(am,cs,hn,nt,bar);
+        return er;
+      }
+      const r=el("div","row");
       const left=el("div","n");
       const label=isDebt?t("دين جديد"):t(debtSide?"سدّدت ":"سداد ");
       left.append(
@@ -1166,13 +1194,16 @@ function renderDebts(box){
       );
       const right=el("div","row-right");
       right.append(el("div","row-amt num "+(isDebt?(debtSide?"ex":"in"):(debtSide?"in":"ex")),money(Math.abs(v),x.cur)));
+      const ed=el("button","mini",t("تعديل"));
+      ed.onclick=()=>{editDebt=x.id;openP[x.person.trim()]=true;render()};
       const d=el("button","mini del",t("حذف"));
       d.onclick=async()=>{
         if(!await ask(t("حذف هالسطر؟"),true))return;
         r.classList.add("out");
         setTimeout(()=>delDebt(x.id),240);
       };
-      right.append(d);
+      const acts=el("div","row-actions");acts.append(ed,d);
+      right.append(acts);
       r.append(left,right);
       return r;
     };
@@ -1210,7 +1241,7 @@ function render(){
   ].forEach(([k,ico,label])=>{
     const b=el("button",tab===k?"on":"");
     b.append(el("span","ico",ico),document.createTextNode(label));
-    b.onclick=()=>{tab=k;editRow=null;intro=true;render()};
+    b.onclick=()=>{tab=k;editRow=null;editDebt=null;intro=true;render()};
     nav.append(b);
   });
   app.append(nav);
