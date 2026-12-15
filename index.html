@@ -522,6 +522,7 @@ const EN={
   "اكتب مبلغ صحيح": "Enter a valid amount",
   "الرصيد: ": "Balance: ",
   "حذف هالحركة؟": "Delete this entry?",
+  "هالحركة من أسبوع مسجّل بالأرشيف. أكيد بدك تعدّلها؟": "This entry is from an archived week. Are you sure you want to edit it?",
   "رصيد اليوم": "Today's balance",
   "دخل اليوم": "Today's income",
   "مصروف اليوم": "Today's expense",
@@ -631,6 +632,7 @@ const AR={
   "على شو؟ (اختياري)":"البيان (اختياري)",
   "إضافة حركة":"إضافة عملية",
   "حذف هالحركة؟":"هل تريد حذف هذه العملية؟",
+  "هالحركة من أسبوع مسجّل بالأرشيف. أكيد بدك تعدّلها؟":"هذه العملية من أسبوع مؤرشف. هل أنت متأكد من تعديلها؟",
   "حذف هالسطر؟":"هل تريد حذف هذا السجل؟",
   "ما انحفظ، جرب كمان مرة":"تعذّر الحفظ، يرجى المحاولة مجدداً",
   "اكتب مبلغ صحيح":"يرجى إدخال مبلغ صحيح",
@@ -797,9 +799,10 @@ function txRow(k,idx,x){
     const sv=el("button","mini dk",t("حفظ")),cn=el("button","mini",t("إلغاء"));
     sv.type=cn.type="button";
     cn.onclick=()=>{editRow=null;render()};
-    sv.onclick=()=>{
+    sv.onclick=async()=>{
       const v=amt_(parseFloat(am.value),cs.value);
       if(!v||v<=0)return ask(t("اكتب مبلغ صحيح"));
+      if(key(monday(parse(k)))!==key(monday(new Date()))&&!await ask(t("هالحركة من أسبوع مسجّل بالأرشيف. أكيد بدك تعدّلها؟"),true))return;
       const list=[...days[k]];
       list[idx]={t:tp,a:v,cur:cs.value,n:nt.value.trim()};
       flash={k,i:idx};
@@ -998,10 +1001,8 @@ function renderArchive(box){
     st.append(s1,s2);
     body.append(st);
 
-    const exNotes=[...new Set(all.filter(x=>x.t==="ex"&&x.n).map(x=>x.n))];
-    if(exNotes.length)body.append(el("div","cats",t("صرفت على: ")+exNotes.join(t("، "))));
     ks.forEach(k=>{
-      const sub=dayCard(k,itemsOf(k),false);
+      const sub=dayCard(k,itemsOf(k),true);
       sub.classList.add("sub");
       body.append(sub);
     });
