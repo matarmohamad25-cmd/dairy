@@ -514,6 +514,12 @@ let lang="ar";
 try{lang=localStorage.getItem("lang")||"ar"}catch(e){}
 
 const EN={
+  "دفعاتو بتنخصم من رصيدي (متل الجمعية)": "Its payments are deducted from my balance (like a savings circle)",
+  "دفعة (بتنخصم من رصيدي)": "Payment (deducted from my balance)",
+  "دخل (قبض)": "Money received",
+  "مجموع المدفوع: ": "Total paid: ",
+  "دفعة": "Payment",
+  "حذف القسم وكل يلي فيه؟ دفعاتو بترجع على رصيدك.": "Delete this section and everything in it? Its payments go back to your balance.",
   "مصدر الدخل": "Income sources",
   "زيد مصدر": "Add source",
   "محي": "Delete",
@@ -797,8 +803,10 @@ const debtItems=k=>debts.filter(x=>x.cash&&x.day===k&&!(x.mine&&Number(x.amount)
   const f=(x.mine?1:-1)*Number(x.amount);
   return{t:f>0?"in":"ex",a:Math.abs(f),cur:x.cur,n:t(Number(x.amount)>0?"دين: ":"سداد دين: ")+x.person,debt:true};
 });
-const itemsOf=k=>(days[k]||[]).concat(debtItems(k));
-const allDays=()=>[...new Set([...Object.keys(days),...debts.filter(x=>x.cash&&!(x.mine&&Number(x.amount)>0)).map(x=>x.day)])];
+/* دفعات الأقسام يلي بتنخصم من الرصيد (dep) بتبيّن بالدفتر للقراءة فقط */
+const depItems=k=>sections.flatMap(s=>(s.items||[]).filter(i=>i.dep&&i.day===k).map(i=>({t:"ex",a:i.a,cur:i.cur,n:s.name+(i.n?" — "+i.n:""),debt:true})));
+const itemsOf=k=>(days[k]||[]).concat(debtItems(k),depItems(k));
+const allDays=()=>[...new Set([...Object.keys(days),...debts.filter(x=>x.cash&&!(x.mine&&Number(x.amount)>0)).map(x=>x.day),...sections.flatMap(s=>(s.items||[]).filter(i=>i.dep).map(i=>i.day))])];
 
 function totals(l){
   let i=0,e=0;
@@ -933,18 +941,26 @@ function sourcesCard(){
 }
 
 /* ---------- الأقسام الخاصة ---------- */
-let sections=[],secErr=false,openS={};
+let sections=[],secErr=false,openS={},deduct=[];
+async function setDeduct(id,on){
+  const list=deduct.filter(x=>x!==id);
+  if(on)list.push(id);
+  const{error}=await sb.auth.updateUser({data:{deduct:list}});
+  if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
+  deduct=list;render();
+}
 async function loadSections(){
   const{data,error}=await sb.from("sections").select("id,name,items").order("created_at");
   if(error){secErr=!sections.length;return false}
   secErr=false;sections=data||[];
   return true;
 }
-async function addSection(name){
+async function addSection(name,ded){
   if(notReady())return;
   const{data,error}=await sb.from("sections").insert({name}).select("id,name,items").single();
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
   sections.push(data);openS[data.id]=true;render();
+  if(ded)await setDeduct(data.id,true);
 }
 async function saveSection(sec,items){
   if(notReady())return;
@@ -958,40 +974,57 @@ async function delSection(sec){
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
   sections=sections.filter(x=>x.id!==sec.id);render();
 }
+function dedCheck(on){
+  const l=el("label","l full"),c=el("input");
+  c.type="checkbox";c.checked=on;c.style.cssText="width:auto;margin-inline-end:8px";
+  l.append(c,document.createTextNode(t("دفعاتو بتنخصم من رصيدي (متل الجمعية)")));
+  return{l,c};
+}
 function renderSections(box){
   if(secErr){box.append(el("div","card msg",t("جدول الأقسام ما انعمل لسا. شغّل ملف schema_sections.sql بـSupabase.")));return}
   const nc=el("div","card"),nf=el("form"),nm=el("input","full"),mk=el("button","go full",t("إنشاء"));
   nc.append(el("h2","","➕ "+t("قسم جديد")));
   nm.placeholder=t("اسم القسم");nm.required=true;nm.maxLength=40;
-  nf.append(nm,mk);
-  nf.onsubmit=e=>{e.preventDefault();const n=nm.value.trim();if(n){mk.disabled=true;addSection(n)}};
+  const nd=dedCheck(false);
+  nf.append(nm,nd.l,mk);
+  nf.onsubmit=e=>{e.preventDefault();const n=nm.value.trim();if(n){mk.disabled=true;addSection(n,nd.c.checked)}};
   nc.append(nf);
   box.append(nc);
   if(!sections.length){box.append(el("div","card msg",t("ما عندك أقسام. اعمل أول قسم وسمّيه متل ما بدك.")));return}
   sections.forEach(sec=>{
-    const items=sec.items||[],tt=totals(items),net=tt.i-tt.e;
+    const items=sec.items||[],tt=totals(items.filter(x=>!x.dep)),net=tt.i-tt.e;
+    const ded=deduct.includes(sec.id),paid=totals(items.filter(x=>x.dep)).e;
     const c=el("div","card"),det=el("details"),sum=el("summary","between");
     det.open=!!openS[sec.id];
     det.ontoggle=()=>openS[sec.id]=det.open;
-    sum.append(el("b","",sec.name),el("span","badge num "+(net>=0?"in":"ex"),t("الرصيد")+": "+money(net)));
+    const badges=el("span");
+    if(ded||paid)badges.append(el("span","badge gold num",t("مجموع المدفوع: ")+money(paid)));
+    if(!ded||net)badges.append(el("span","badge num "+(net>=0?"in":"ex"),t("الرصيد")+": "+money(net)));
+    sum.append(el("b","",sec.name),badges);
 
     const f=el("form"),ty=el("select","full"),am=el("input","full"),cs=curSel(disp),nt=el("input","full"),go=el("button","go full",t("إضافة"));
-    [["in","دخل"],["ex","مصروف"]].forEach(([v,l])=>{const o=el("option","",t(l));o.value=v;ty.append(o)});
+    (ded?[["dep","دفعة (بتنخصم من رصيدي)"],["in","دخل (قبض)"],["ex","مصروف"]]:[["in","دخل"],["ex","مصروف"]]).forEach(([v,l])=>{const o=el("option","",t(l));o.value=v;ty.append(o)});
     am.type="number";am.step="any";am.required=true;am.placeholder=t("المبلغ");
     nt.placeholder=t("على شو؟ (اختياري)");
-    f.append(ty,am,cs,hintFor(am,cs),nt,go);
+    const dy=el("input","full");dy.type="date";dy.value=key(new Date());dy.required=true;
+    f.append(ty,am,cs,hintFor(am,cs),dy,nt,go);
     f.onsubmit=e=>{
       e.preventDefault();
       const v=amt_(parseFloat(am.value),cs.value);
       if(!v||v<=0)return ask(t("اكتب مبلغ صحيح"));
       go.disabled=true;
-      saveSection(sec,[...items,{t:ty.value,a:v,cur:cs.value,n:nt.value.trim(),day:key(new Date())}]);
+      const dep=ty.value==="dep",it={t:dep?"ex":ty.value,a:v,cur:cs.value,n:nt.value.trim(),day:dy.value};
+      if(dep)it.dep=true;
+      saveSection(sec,[...items,it]);
     };
-    det.append(sum,f);
+    const dc=dedCheck(ded);
+    dc.c.onchange=()=>setDeduct(sec.id,dc.c.checked);
+    det.append(sum,dc.l,f);
 
     if(!items.length)det.append(el("div","msg",t("ما في شي بهالقسم.")));
     items.map((x,i)=>[x,i]).reverse().forEach(([x,i])=>{
       const r=readRow(x,true),del=el("button","mini del",t("حذف"));
+      if(x.dep)r.querySelector("small").textContent=t("دفعة");
       if(x.day)r.querySelector("small").append(" • "+dl(x.day));
       del.onclick=async()=>{if(await ask(t("حذف هالحركة؟"),true))saveSection(sec,items.filter((_,j)=>j!==i))};
       r.append(del);
@@ -999,7 +1032,7 @@ function renderSections(box){
     });
 
     const rm=el("button","link",t("حذف القسم"));
-    rm.onclick=async()=>{if(await ask(t("حذف القسم وكل يلي فيه؟"),true))delSection(sec)};
+    rm.onclick=async()=>{if(await ask(t(items.some(x=>x.dep)?"حذف القسم وكل يلي فيه؟ دفعاتو بترجع على رصيدك.":"حذف القسم وكل يلي فيه؟"),true))delSection(sec)};
     det.append(rm);
     c.append(det);
     box.append(c);
@@ -1083,7 +1116,7 @@ function dayCard(k,dItems,open){
   top.append(left,badge);
   c.append(top);
   (days[k]||[]).forEach((x,i)=>c.append(open?txRow(k,i,x):readRow(x)));
-  debtItems(k).forEach(x=>c.append(readRow(x)));
+  debtItems(k).concat(depItems(k)).forEach(x=>c.append(readRow(x)));
   return c;
 }
 
@@ -1712,13 +1745,14 @@ sb.auth.onAuthStateChange((ev,s)=>{
     const m=s.user.user_metadata||{};
     userEmail=s.user.email||"";
     sources=Array.isArray(m.sources)?m.sources:[];
+    deduct=Array.isArray(m.deduct)?m.deduct:[];
     userName=(m.first_name||"")+(m.last_name?" "+m.last_name:"");
     hello.textContent=(userName?t("أهلاً ")+userName+" • ":"")+t("● متصل، بياناتك محفوظة");
     /* setTimeout: استدعاء Supabase من جوّا هالـ callback ممكن يعلّق التطبيق */
     if(s.user.id!==uid){uid=s.user.id;setTimeout(load,0)}
   }else{
     if(ev==="SIGNED_OUT"&&uid){try{localStorage.removeItem(cacheKey())}catch(e){}}
-    uid=null;synced=false;days={};debts=[];sections=[];sources=[];openS={};userName="";hello.textContent="";showLogin();
+    uid=null;synced=false;days={};debts=[];sections=[];sources=[];deduct=[];openS={};userName="";hello.textContent="";showLogin();
   }
 });
 </script>
