@@ -513,6 +513,7 @@ let lang="ar";
 try{lang=localStorage.getItem("lang")||"ar"}catch(e){}
 
 const EN={
+  "عم نحدّث البيانات، جرب بعد لحظة. إذا ضلّت، اعمل تحديث للصفحة.": "Still syncing, try again in a moment. If it persists, reload the page.",
   "ما انحفظ، جرب كمان مرة": "Couldn't save, please try again",
   "دخل": "Income",
   "مصروف": "Expense",
@@ -775,7 +776,26 @@ function allTotals(){
   return{i,e};
 }
 
+/* ---------- كاش محلي: منعرض آخر بيانات فوراً ومنحدّثها بالخلفية ---------- */
+let uid=null,synced=false;
+const cacheKey=()=>"cache_"+uid;
+function saveCache(){
+  if(!uid||!synced)return;
+  try{localStorage.setItem(cacheKey(),JSON.stringify({days,debts}))}catch(e){}
+}
+function readCache(){
+  try{return JSON.parse(localStorage.getItem(cacheKey()))}catch(e){return null}
+}
+/* ممنوع التعديل قبل ما توصل البيانات الجديدة، تا ما نكتب فوقها ببيانات قديمة */
+function notReady(){
+  if(synced)return false;
+  ask(t("عم نحدّث البيانات، جرب بعد لحظة. إذا ضلّت، اعمل تحديث للصفحة."));
+  document.querySelectorAll("#app button:disabled").forEach(b=>b.disabled=false);
+  return true;
+}
+
 async function saveDay(k,list){
+  if(notReady())return;
   const{error}=await sb.from("days").upsert({day:k,items:list},{onConflict:"user_id,day"});
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
   editRow=null;
@@ -1017,21 +1037,25 @@ function renderArchive(box){
 /* ---------- الديون ---------- */
 async function loadDebts(){
   const{data,error}=await sb.from("debts").select("*").order("day",{ascending:false}).order("created_at",{ascending:false});
-  if(error){debtsErr=true;return}
+  if(error){debtsErr=!debts.length;return false}
   debtsErr=false;debts=data||[];
+  return true;
 }
 async function addDebt(row){
+  if(notReady())return;
   const{data,error}=await sb.from("debts").insert(row).select().single();
   if(error){ask(t("ما انحفظ. تأكد انك شغّلت ملف الديون بـSupabase."));return}
   debts.unshift(data);render();
 }
 async function updDebt(id,fields){
+  if(notReady())return;
   const{data,error}=await sb.from("debts").update(fields).eq("id",id).select().single();
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
   debts=debts.map(x=>x.id===id?data:x);
   editDebt=null;render();
 }
 async function delDebt(id){
+  if(notReady())return;
   const{error}=await sb.from("debts").delete().eq("id",id);
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
   debts=debts.filter(x=>x.id!==id);render();
@@ -1232,6 +1256,7 @@ function renderDebts(box){
 }
 
 function render(){
+  saveCache();
   app.innerHTML="";
   const nav=el("nav");
   [
@@ -1258,11 +1283,22 @@ function render(){
 /* ---------- الحسابات وتسجيل الدخول ---------- */
 async function load(){
   outBtn.hidden=false;
-  const[{data,error}]=await Promise.all([sb.from("days").select("day,items"),loadDebts()]);
-  if(error){app.innerHTML="";app.append(el("div","card msg",t("صار خطأ بالتحميل")));return}
+  const me=uid;
+  synced=false;
+  const cached=readCache();
+  if(cached){days=cached.days||{};debts=cached.debts||[];debtsErr=false;render()}
+  const[{data,error},debtsOk]=await Promise.all([sb.from("days").select("day,items"),loadDebts()]);
+  if(uid!==me)return;
+  if(error){
+    if(!cached){app.innerHTML="";app.append(el("div","card msg",t("صار خطأ بالتحميل")))}
+    return;
+  }
   days={};
   (data||[]).forEach(r=>{if(r.items&&r.items.length)days[r.day]=r.items});
-  render();
+  synced=debtsOk||debtsErr;
+  /* ما منعيد الرسم إذا المستخدم عم يكتب */
+  if(cached&&app.contains(document.activeElement)&&document.activeElement.matches("input,select"))saveCache();
+  else render();
 }
 
 function showLogin(){
@@ -1381,16 +1417,17 @@ curToggle.onclick=()=>{
 };
 outBtn.onclick=()=>sb.auth.signOut();
 
-let uid=null;
 sb.auth.onAuthStateChange((ev,s)=>{
   if(ev==="PASSWORD_RECOVERY"){showReset();return}
   if(s){
     const m=s.user.user_metadata||{};
     userName=(m.first_name||"")+(m.last_name?" "+m.last_name:"");
     hello.textContent=(userName?t("أهلاً ")+userName+" • ":"")+t("● متصل، بياناتك محفوظة");
-    if(s.user.id!==uid){uid=s.user.id;load()}
+    /* setTimeout: استدعاء Supabase من جوّا هالـ callback ممكن يعلّق التطبيق */
+    if(s.user.id!==uid){uid=s.user.id;setTimeout(load,0)}
   }else{
-    uid=null;days={};debts=[];userName="";hello.textContent="";showLogin();
+    if(ev==="SIGNED_OUT"&&uid){try{localStorage.removeItem(cacheKey())}catch(e){}}
+    uid=null;synced=false;days={};debts=[];userName="";hello.textContent="";showLogin();
   }
 });
 </script>
