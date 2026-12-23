@@ -476,7 +476,7 @@ dialog.ask{
 dialog.ask::backdrop{background:rgba(7,39,33,.6);backdrop-filter:blur(4px)}
 dialog.ask p{margin:0 0 20px;font-size:16px;font-weight:800}
 dialog.ask .bar{display:flex;gap:10px}
-dialog.ask button{flex:1;padding:12px;border-radius:12px;font-size:14px;font-weight:800;cursor:pointer}
+dialog.ask button{flex:1;white-space:nowrap;margin:0;padding:12px;border-radius:12px;font-size:14px;font-weight:800;cursor:pointer}
 dialog.ask .no{background:var(--surface-alt);border:1.5px solid var(--border);color:var(--ink)}
 </style>
 </head>
@@ -486,6 +486,7 @@ dialog.ask .no{background:var(--surface-alt);border:1.5px solid var(--border);co
   <div class="top-bar">
     <div class="top-actions">
       <button id="out" class="pill-btn danger" hidden></button>
+      <button id="srcBtn" class="pill-btn" hidden></button>
     </div>
     <div class="top-actions">
       <button id="curToggle" class="pill-btn gold num"></button>
@@ -513,6 +514,15 @@ let lang="ar";
 try{lang=localStorage.getItem("lang")||"ar"}catch(e){}
 
 const EN={
+  "مصدر الدخل": "Income sources",
+  "زيد مصدر": "Add source",
+  "محي": "Delete",
+  "سكّر": "Close",
+  "ما في مصادر بعد. اكتب اسم شغلك الحالي والجديد.": "No sources yet. Enter your current job and the new one.",
+  "اكتب كلمة السر لتأكيد المحي": "Enter your password to confirm",
+  "كلمة السر غلط": "Wrong password",
+  "أرشيف الديون المسدّدة": "Settled debts archive",
+  "مقفول": "Locked",
   "من رصيدي (الدفتر)": "My balance (ledger)",
   "من قسم: ": "From section: ",
   "لرصيدي (الدفتر)": "My balance (ledger)",
@@ -695,7 +705,7 @@ const app=document.getElementById("app"),
       subEl=document.getElementById("sub");
 
 const RATE=90000;
-let disp="USD",debtSide=false,userName="";
+let disp="USD",debtSide=false,userName="",userEmail="",openArch=false;
 try{disp=localStorage.getItem("disp")||"USD"}catch(e){}
 
 function updateCurBtn(){
@@ -717,6 +727,7 @@ function setLang(l){
   h1.textContent=t("دفتري اليومي");
   hello.textContent=(userName?t("أهلاً ")+userName+" • ":"")+t("● متصل، بياناتك محفوظة");
   outBtn.textContent=t("خروج");
+  document.getElementById("srcBtn").textContent="💼 "+t("مصدر الدخل");
   langBtn.textContent=l==="ar"?"English":"العربية";
   updateCurBtn();
 }
@@ -843,24 +854,66 @@ async function saveSources(list){
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
   sources=list;render();
 }
-function addSourceUI(){
-  const w=el("div","full"),open=el("button","link","＋ "+t("عندي مصدر دخل تاني"));
-  open.type="button";
-  open.onclick=()=>{
-    const cur=el("input","full"),nw=el("input","full"),go=el("button","go full",t("حفظ"));
-    cur.placeholder=t("اسم مصدر دخلك الحالي");nw.placeholder=t("اسم المصدر الجديد");go.type="button";
-    go.onclick=()=>{
-      const list=sources.length?[...sources]:[cur.value.trim()],n=nw.value.trim();
-      if(!list[0]||!n)return;
-      if(list.includes(n))return ask(t("هالاسم موجود"));
-      saveSources([...list,n]);
+function askPassword(){
+  return new Promise(res=>{
+    const d=el("dialog","ask"),f=el("form"),pw=el("input","full"),err=el("div","err full"),bar=el("div","bar"),
+          no=el("button","no",t("إلغاء")),ok=el("button","go",t("موافق"));
+    const done=v=>{d.close();d.remove();res(v)};
+    pw.type="password";pw.required=true;pw.placeholder=t("كلمة السر");pw.autocomplete="current-password";
+    no.type="button";no.onclick=()=>done(false);
+    d.oncancel=e=>{e.preventDefault();done(false)};
+    f.onsubmit=async e=>{
+      e.preventDefault();
+      ok.disabled=true;err.textContent="";
+      const{error}=await sb.auth.signInWithPassword({email:userEmail,password:pw.value});
+      ok.disabled=false;
+      if(error){err.textContent=t("كلمة السر غلط");return}
+      done(true);
     };
-    w.innerHTML="";
-    if(!sources.length)w.append(cur);
-    w.append(nw,go);
+    bar.append(no,ok);
+    f.append(el("p","",t("اكتب كلمة السر لتأكيد المحي")),pw,err,bar);
+    d.append(f);
+    document.body.append(d);
+    d.showModal();
+  });
+}
+function manageSources(){
+  const d=el("dialog","ask"),close=()=>{d.close();d.remove()};
+  const reopen=()=>{close();manageSources()};
+  d.oncancel=e=>{e.preventDefault();close()};
+  d.append(el("p","","💼 "+t("مصدر الدخل")));
+  sources.forEach(n=>{
+    const r=el("div","row"),del=el("button","mini del",t("محي"));
+    del.style.flex="0 0 auto";
+    del.onclick=async()=>{
+      close();
+      if(await ask(t("شيل هالمصدر؟ الحركات بتضل محفوظة."),true)&&await askPassword())await saveSources(sources.filter(x=>x!==n));
+      manageSources();
+    };
+    r.append(el("div","n",n),del);
+    d.append(r);
+  });
+  const f=el("form"),cur=el("input","full"),nw=el("input","full"),bar=el("div","bar"),
+        no=el("button","no",t("سكّر")),ok=el("button","go",t("زيد مصدر"));
+  if(!sources.length){
+    f.append(el("div","msg",t("ما في مصادر بعد. اكتب اسم شغلك الحالي والجديد.")));
+    cur.placeholder=t("اسم مصدر دخلك الحالي");cur.required=true;f.append(cur);
+  }
+  nw.placeholder=t("اسم المصدر الجديد");nw.required=true;nw.maxLength=cur.maxLength=40;
+  no.type="button";no.onclick=close;
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    const list=sources.length?[...sources]:[cur.value.trim()],n=nw.value.trim();
+    if(!list[0]||!n)return;
+    close();
+    if(list.includes(n))await ask(t("هالاسم موجود"));else await saveSources([...list,n]);
+    manageSources();
   };
-  w.append(open);
-  return w;
+  bar.append(no,ok);
+  f.append(nw,bar);
+  d.append(f);
+  document.body.append(d);
+  d.showModal();
 }
 function sourcesCard(){
   const c=el("div","card"),month=key(new Date()).slice(0,7);
@@ -871,10 +924,9 @@ function sourcesCard(){
       if(x.t!=="in"||srcOf(x)!==n)return;
       const v=cv(x.a,x.cur);all+=v;if(k.startsWith(month))m+=v;
     }));
-    const r=el("div","row"),left=el("div","n"),del=el("button","mini del","✕");
+    const r=el("div","row"),left=el("div","n");
     left.append(el("div","title-txt",n),el("small","",t("هالشهر")+": "+money(m)));
-    del.onclick=async()=>{if(await ask(t("شيل هالمصدر؟ الحركات بتضل محفوظة."),true))saveSources(sources.filter(x=>x!==n))};
-    r.append(left,el("div","row-amt num in",money(all)),del);
+    r.append(left,el("div","row-amt num in",money(all)));
     c.append(r);
   });
   return c;
@@ -1082,7 +1134,6 @@ function renderLedger(box){
   bEx.type=bIn.type="button";
   const pick=multiSrc()?srcSel():null,srcBox=el("div","full");
   if(pick)srcBox.append(el("label","l",t("مصدر الدخل")),pick);
-  srcBox.append(addSourceUI());
   const showSrc=()=>srcBox.style.display=formMode==="in"?"":"none";
   showSrc();
   bEx.onclick=()=>{formMode="ex";bEx.className="on ex-mode";bIn.className="";showSrc()};
@@ -1244,6 +1295,27 @@ async function delDebt(id){
   if(sec)await saveSection(sec,sec.items.filter(i=>i.debtId!==id));
 }
 
+/* كل ما رصيد الشخص يوصل لصفر، هالأسطر بتروح عالأرشيف. بعد ٢٤ ساعة بتتقفل */
+function splitSettled(list){
+  const open=[],done=[],by={};
+  list.forEach(x=>{const p=x.person.trim();(by[p]=by[p]||[]).push(x)});
+  Object.values(by).forEach(l=>{
+    let cyc=[],sum=0;
+    [...l].sort((a,b)=>String(a.created_at||"9").localeCompare(String(b.created_at||"9"))).forEach(x=>{
+      cyc.push(x);
+      sum+=(x.cur==="LBP"?Number(x.amount)/RATE:Number(x.amount));
+      if(Number(x.amount)<0&&sum<=0.01){
+        const at=Date.parse(x.created_at||"")||Date.now();
+        done.push({person:x.person.trim(),items:cyc,at,locked:Date.now()-at>864e5});
+        cyc=[];sum=0;
+      }
+    });
+    open.push(...cyc);
+  });
+  done.sort((a,b)=>b.at-a.at);
+  return{open:list.filter(x=>open.includes(x)),done};
+}
+
 function renderDebts(box){
   if(debtsErr){
     box.append(el("div","card msg",t("جدول الديون ما انعمل لسا. شغّل ملف schema_debts.sql بـSupabase.")));
@@ -1263,7 +1335,7 @@ function renderDebts(box){
   sideCard.append(side);
   box.append(sideCard);
 
-  const sideList=debts.filter(x=>!!x.mine===debtSide);
+  const{open:sideList,done}=splitSettled(debts.filter(x=>!!x.mine===debtSide));
   const by={};
   sideList.forEach(x=>{const p=x.person.trim();(by[p]=by[p]||[]).push(x)});
   const people=Object.keys(by).sort((a,b)=>debtSum(by[b])-debtSum(by[a]));
@@ -1310,7 +1382,7 @@ function renderDebts(box){
   showFrom();
 
   const wP=el("div","full"),pn=el("input");pn.placeholder=t("الاسم");pn.setAttribute("list","people");pn.required=true;
-  const dlEl=el("datalist");dlEl.id="people";people.forEach(p=>dlEl.append(el("option","",p)));
+  const dlEl=el("datalist");dlEl.id="people";[...new Set([...people,...done.map(c=>c.person)])].forEach(p=>dlEl.append(el("option","",p)));
   wP.append(el("label","l",t("اسم الشخص")),pn,dlEl);
 
   const wA=el("div"),am=el("input");am.type="number";am.step="any";am.placeholder="0";am.required=true;
@@ -1340,9 +1412,67 @@ function renderDebts(box){
   fc.append(f);
   box.append(fc);
 
+    const renderEntry=(x,locked)=>{
+      const v=Number(x.amount),isDebt=v>0;
+      if(editDebt===x.id&&!locked){
+        const er=el("div","row edit");
+        const am=el("input");am.type="number";am.step="any";am.value=Math.abs(v);
+        const cs=curSel(x.cur),hn=hintFor(am,cs);
+        const nt=el("input","full");nt.value=x.note||"";nt.placeholder=t("ملاحظة (اختياري)");
+        const sv=el("button","mini dk",t("حفظ")),cn=el("button","mini",t("إلغاء"));
+        sv.type=cn.type="button";
+        cn.onclick=()=>{editDebt=null;render()};
+        sv.onclick=async()=>{
+          const nv=amt_(parseFloat(am.value),cs.value);
+          if(!nv||nv<=0)return ask(t("اكتب مبلغ صحيح"));
+          if(!await ask(t("تأكيد تعديل هالسطر؟"),true))return;
+          await updDebt(x.id,{amount:isDebt?nv:-nv,cur:cs.value,note:nt.value.trim()});
+        };
+        const bar=el("div","btns full");bar.append(sv,cn);
+        er.append(am,cs,hn,nt,bar);
+        return er;
+      }
+      const r=el("div","row");
+      const left=el("div","n");
+      const label=isDebt?t("دين جديد"):t(debtSide?"سدّدت ":"سداد ");
+      left.append(
+        el("div","title-txt",label+(x.note?" — "+x.note:"")),
+        el("small","",dl(x.day)+(secOfDebt(x.id)?" • "+secOfDebt(x.id).name:x.cash?"":" • "+t("تسجيل فقط")))
+      );
+      const right=el("div","row-right");
+      right.append(el("div","row-amt num "+(isDebt?(debtSide?"ex":"in"):(debtSide?"in":"ex")),money(Math.abs(v),x.cur)));
+      const ed=el("button","mini",t("تعديل"));
+      ed.onclick=()=>{editDebt=x.id;openP[x.person.trim()]=true;render()};
+      const d=el("button","mini del",t("حذف"));
+      d.onclick=async()=>{
+        if(!await ask(t("حذف هالسطر؟"),true))return;
+        r.classList.add("out");
+        setTimeout(()=>delDebt(x.id),240);
+      };
+      const acts=el("div","row-actions");acts.append(ed,d);
+      if(locked)right.append(el("small","","🔒 "+t("مقفول")));else right.append(acts);
+      r.append(left,right);
+      return r;
+    };
+
+  const addArchive=()=>{
+    if(!done.length)return;
+    const c=el("div","card"),det=el("details");
+    det.open=openArch;
+    det.ontoggle=()=>openArch=det.open;
+    det.append(el("summary","","🗂️ "+t("أرشيف الديون المسدّدة")+" ("+done.length+")"));
+    done.forEach(cy=>{
+      det.append(el("h3","",cy.person+(cy.locked?" 🔒":"")));
+      cy.items.forEach(x=>det.append(renderEntry(x,cy.locked)));
+    });
+    c.append(det);
+    box.append(c);
+  };
+
   // Person Accordion Cards (Debts and Payments clearly separated)
   if(!people.length){
     box.append(el("div","card msg",t("ما في ديون مسجلة.")));
+    addArchive();
     return;
   }
 
@@ -1384,49 +1514,6 @@ function renderDebts(box){
     const debtEntries=list.filter(x=>Number(x.amount)>0);
     const payEntries=list.filter(x=>Number(x.amount)<0);
 
-    const renderEntry=(x)=>{
-      const v=Number(x.amount),isDebt=v>0;
-      if(editDebt===x.id){
-        const er=el("div","row edit");
-        const am=el("input");am.type="number";am.step="any";am.value=Math.abs(v);
-        const cs=curSel(x.cur),hn=hintFor(am,cs);
-        const nt=el("input","full");nt.value=x.note||"";nt.placeholder=t("ملاحظة (اختياري)");
-        const sv=el("button","mini dk",t("حفظ")),cn=el("button","mini",t("إلغاء"));
-        sv.type=cn.type="button";
-        cn.onclick=()=>{editDebt=null;render()};
-        sv.onclick=async()=>{
-          const nv=amt_(parseFloat(am.value),cs.value);
-          if(!nv||nv<=0)return ask(t("اكتب مبلغ صحيح"));
-          if(!await ask(t("تأكيد تعديل هالسطر؟"),true))return;
-          await updDebt(x.id,{amount:isDebt?nv:-nv,cur:cs.value,note:nt.value.trim()});
-        };
-        const bar=el("div","btns full");bar.append(sv,cn);
-        er.append(am,cs,hn,nt,bar);
-        return er;
-      }
-      const r=el("div","row");
-      const left=el("div","n");
-      const label=isDebt?t("دين جديد"):t(debtSide?"سدّدت ":"سداد ");
-      left.append(
-        el("div","title-txt",label+(x.note?" — "+x.note:"")),
-        el("small","",dl(x.day)+(secOfDebt(x.id)?" • "+secOfDebt(x.id).name:x.cash?"":" • "+t("تسجيل فقط")))
-      );
-      const right=el("div","row-right");
-      right.append(el("div","row-amt num "+(isDebt?(debtSide?"ex":"in"):(debtSide?"in":"ex")),money(Math.abs(v),x.cur)));
-      const ed=el("button","mini",t("تعديل"));
-      ed.onclick=()=>{editDebt=x.id;openP[x.person.trim()]=true;render()};
-      const d=el("button","mini del",t("حذف"));
-      d.onclick=async()=>{
-        if(!await ask(t("حذف هالسطر؟"),true))return;
-        r.classList.add("out");
-        setTimeout(()=>delDebt(x.id),240);
-      };
-      const acts=el("div","row-actions");acts.append(ed,d);
-      right.append(acts);
-      r.append(left,right);
-      return r;
-    };
-
     if(debtEntries.length){
       const hD=el("div","debt-split-headers");
       hD.style.gridTemplateColumns="1fr";
@@ -1448,6 +1535,7 @@ function renderDebts(box){
     det.append(sum,body);
     box.append(det);
   });
+  addArchive();
 }
 
 function render(){
@@ -1480,6 +1568,7 @@ function render(){
 /* ---------- الحسابات وتسجيل الدخول ---------- */
 async function load(){
   outBtn.hidden=false;
+  document.getElementById("srcBtn").hidden=false;
   const me=uid;
   synced=false;
   const cached=readCache();
@@ -1500,6 +1589,8 @@ async function load(){
 
 function showLogin(){
   outBtn.hidden=true;
+  document.getElementById("srcBtn").hidden=true;
+  document.querySelectorAll("dialog").forEach(d=>d.remove());
   app.innerHTML="";
   const c=el("div","card hero");
   c.append(el("h2","","🔐 "+t("تسجيل الدخول")));
@@ -1613,11 +1704,13 @@ curToggle.onclick=()=>{
   if(!outBtn.hidden)render();
 };
 outBtn.onclick=()=>sb.auth.signOut();
+document.getElementById("srcBtn").onclick=manageSources;
 
 sb.auth.onAuthStateChange((ev,s)=>{
   if(ev==="PASSWORD_RECOVERY"){showReset();return}
   if(s){
     const m=s.user.user_metadata||{};
+    userEmail=s.user.email||"";
     sources=Array.isArray(m.sources)?m.sources:[];
     userName=(m.first_name||"")+(m.last_name?" "+m.last_name:"");
     hello.textContent=(userName?t("أهلاً ")+userName+" • ":"")+t("● متصل، بياناتك محفوظة");
