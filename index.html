@@ -513,6 +513,12 @@ let lang="ar";
 try{lang=localStorage.getItem("lang")||"ar"}catch(e){}
 
 const EN={
+  "من رصيدي (الدفتر)": "My balance (ledger)",
+  "من قسم: ": "From section: ",
+  "لرصيدي (الدفتر)": "My balance (ledger)",
+  "على قسم: ": "To section: ",
+  "من وين دفعت؟": "Paid from?",
+  "وين بتنزاد؟": "Add it to?",
   "أقسامي": "My sections",
   "قسم جديد": "New section",
   "اسم القسم": "Section name",
@@ -1197,11 +1203,28 @@ async function loadDebts(){
   debtsErr=false;debts=data||[];
   return true;
 }
+/* ---------- دفع/قبض الدين من قسم خاص (ما بيأثر على الدفتر) ---------- */
+function payFromSel(){
+  const s=el("select","full");
+  const o0=el("option","",t(debtSide?"من رصيدي (الدفتر)":"لرصيدي (الدفتر)"));o0.value="";s.append(o0);
+  sections.forEach(x=>{const o=el("option","",t(debtSide?"من قسم: ":"على قسم: ")+x.name);o.value=x.id;s.append(o)});
+  return s;
+}
+const secOfDebt=id=>sections.find(s=>(s.items||[]).some(i=>i.debtId===id));
+async function payDebt(row,secId){
+  const sec=sections.find(s=>s.id===secId);
+  if(sec)row.cash=false;
+  const d=await addDebt(row);
+  if(d&&sec)await saveSection(sec,[...(sec.items||[]),{t:row.mine?"ex":"in",a:Math.abs(row.amount),cur:row.cur,
+    n:t(row.mine?"سداد دين: ":"سداد ")+row.person,day:row.day,debtId:d.id}]);
+}
+
 async function addDebt(row){
   if(notReady())return;
   const{data,error}=await sb.from("debts").insert(row).select().single();
   if(error){ask(t("ما انحفظ. تأكد انك شغّلت ملف الديون بـSupabase."));return}
   debts.unshift(data);render();
+  return data;
 }
 async function updDebt(id,fields){
   if(notReady())return;
@@ -1209,12 +1232,16 @@ async function updDebt(id,fields){
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
   debts=debts.map(x=>x.id===id?data:x);
   editDebt=null;render();
+  const sec=secOfDebt(id);
+  if(sec)await saveSection(sec,sec.items.map(i=>i.debtId===id?{...i,a:Math.abs(data.amount),cur:data.cur}:i));
 }
 async function delDebt(id){
   if(notReady())return;
   const{error}=await sb.from("debts").delete().eq("id",id);
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
   debts=debts.filter(x=>x.id!==id);render();
+  const sec=secOfDebt(id);
+  if(sec)await saveSection(sec,sec.items.filter(i=>i.debtId!==id));
 }
 
 function renderDebts(box){
@@ -1261,8 +1288,16 @@ function renderDebts(box){
         b1=el("button","on",t(debtSide?"دين جديد (عليّ)":"دين جديد (عليه)")),
         b2=el("button","",t(debtSide?"سداد (دفعت له)":"سداد (دفع لي)"));
   b1.type=b2.type="button";
-  b1.onclick=()=>{kind="debt";b1.className="on";b2.className=""};
-  b2.onclick=()=>{kind="pay";b2.className="on";b1.className=""};
+  const from=sections.length?payFromSel():null,wF=el("div","full");
+  if(from)wF.append(el("label","l",t(debtSide?"من وين دفعت؟":"وين بتنزاد؟")),from);
+  const showFrom=()=>{
+    const pay=kind==="pay"&&!!from;
+    wF.style.display=pay?"":"none";
+    sg2.style.display=pay&&from.value?"none":"";
+  };
+  if(from)from.onchange=showFrom;
+  b1.onclick=()=>{kind="debt";b1.className="on";b2.className="";showFrom()};
+  b2.onclick=()=>{kind="pay";b2.className="on";b1.className="";showFrom()};
   sg.append(b1,b2);
 
   const sg2=el("div","seg full"),
@@ -1272,6 +1307,7 @@ function renderDebts(box){
   c1.onclick=()=>{cash=true;c1.className="on";c2.className=""};
   c2.onclick=()=>{cash=false;c2.className="on";c1.className=""};
   sg2.append(c1,c2);
+  showFrom();
 
   const wP=el("div","full"),pn=el("input");pn.placeholder=t("الاسم");pn.setAttribute("list","people");pn.required=true;
   const dlEl=el("datalist");dlEl.id="people";people.forEach(p=>dlEl.append(el("option","",p)));
@@ -1291,14 +1327,15 @@ function renderDebts(box){
   wN.append(el("label","l",t("ملاحظة")),nt);
 
   const go=el("button","go full",t("إضافة"));
-  f.append(sg,sg2,wP,wA,wC,hn,wD,wN,go);
+  f.append(sg,wF,sg2,wP,wA,wC,hn,wD,wN,go);
   f.onsubmit=async e=>{
     e.preventDefault();
     const v=amt_(parseFloat(am.value),cs.value),p=pn.value.trim();
     if(!p||!v||v<=0)return ask(t("اكتب مبلغ صحيح"));
     go.disabled=true;
     openP[p]=true;
-    await addDebt({person:p,amount:kind==="debt"?v:-v,cur:cs.value,day:dt.value,note:nt.value.trim(),cash,mine:debtSide});
+    const row={person:p,amount:kind==="debt"?v:-v,cur:cs.value,day:dt.value,note:nt.value.trim(),cash,mine:debtSide};
+    await payDebt(row,kind==="pay"&&from?from.value:"");
   };
   fc.append(f);
   box.append(fc);
@@ -1333,13 +1370,15 @@ function renderDebts(box){
       actionBar.style.borderRadius="12px";
       actionBar.append(el("span","lab",t("الرصيد المتبقي")+": "+money(bal)));
       const setB=el("button","mini settle",t(debtSide?"✓ سدّدته":"✓ سدّدلي"));
+      const fromAll=sections.length?payFromSel():null;
       setB.onclick=async()=>{
         if(!await ask(t("تأكيد السداد الكامل؟"),true))return;
         const c=list[0].cur||disp,amt=c==="LBP"?Math.round(cv(bal,"LBP")):Number(cv(bal,"USD").toFixed(2));
-        await addDebt({person:p,amount:-amt,cur:c,day:key(new Date()),note:t("✓ مسدّد"),cash:true,mine:debtSide});
+        await payDebt({person:p,amount:-amt,cur:c,day:key(new Date()),note:t("✓ مسدّد"),cash:true,mine:debtSide},fromAll?fromAll.value:"");
       };
       actionBar.append(setB);
       body.append(actionBar);
+      if(fromAll)body.append(fromAll);
     }
 
     const debtEntries=list.filter(x=>Number(x.amount)>0);
@@ -1370,7 +1409,7 @@ function renderDebts(box){
       const label=isDebt?t("دين جديد"):t(debtSide?"سدّدت ":"سداد ");
       left.append(
         el("div","title-txt",label+(x.note?" — "+x.note:"")),
-        el("small","",dl(x.day)+(x.cash?"":" • "+t("تسجيل فقط")))
+        el("small","",dl(x.day)+(secOfDebt(x.id)?" • "+secOfDebt(x.id).name:x.cash?"":" • "+t("تسجيل فقط")))
       );
       const right=el("div","row-right");
       right.append(el("div","row-amt num "+(isDebt?(debtSide?"ex":"in"):(debtSide?"in":"ex")),money(Math.abs(v),x.cur)));
