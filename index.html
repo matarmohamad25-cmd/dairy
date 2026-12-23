@@ -514,6 +514,13 @@ let lang="ar";
 try{lang=localStorage.getItem("lang")||"ar"}catch(e){}
 
 const EN={
+  "حسابي": "Account",
+  "مصادر الدخل": "Income sources",
+  "ما عندك أقسام بعد.": "No sections yet.",
+  "ما عندك مصادر دخل بعد.": "No income sources yet.",
+  "تغيير كلمة السر": "Change password",
+  "كلمة السر الحالية": "Current password",
+  "تغيّرت كلمة السر": "Password changed",
   "قسم": "New",
   "عدد الدفعات (اختياري)": "Number of payments (optional)",
   "قيمة الدفعة (اختياري)": "Payment amount (optional)",
@@ -743,7 +750,7 @@ function setLang(l){
   h1.textContent=t("دفتري اليومي");
   hello.textContent=(userName?t("أهلاً ")+userName+" • ":"")+t("● متصل، بياناتك محفوظة");
   outBtn.textContent=t("خروج");
-  document.getElementById("srcBtn").textContent="💼 "+t("مصدر الدخل");
+  document.getElementById("srcBtn").textContent="⚙️ "+t("حسابي");
   langBtn.textContent=l==="ar"?"English":"العربية";
   updateCurBtn();
 }
@@ -895,44 +902,6 @@ function askPassword(){
     d.showModal();
   });
 }
-function manageSources(){
-  const d=el("dialog","ask"),close=()=>{d.close();d.remove()};
-  const reopen=()=>{close();manageSources()};
-  d.oncancel=e=>{e.preventDefault();close()};
-  d.append(el("p","","💼 "+t("مصدر الدخل")));
-  sources.forEach(n=>{
-    const r=el("div","row"),del=el("button","mini del",t("محي"));
-    del.style.flex="0 0 auto";
-    del.onclick=async()=>{
-      close();
-      if(await ask(t("شيل هالمصدر؟ الحركات بتضل محفوظة."),true)&&await askPassword())await saveSources(sources.filter(x=>x!==n));
-      manageSources();
-    };
-    r.append(el("div","n",n),del);
-    d.append(r);
-  });
-  const f=el("form"),cur=el("input","full"),nw=el("input","full"),bar=el("div","bar"),
-        no=el("button","no",t("سكّر")),ok=el("button","go",t("زيد مصدر"));
-  if(!sources.length){
-    f.append(el("div","msg",t("ما في مصادر بعد. اكتب اسم شغلك الحالي والجديد.")));
-    cur.placeholder=t("اسم مصدر دخلك الحالي");cur.required=true;f.append(cur);
-  }
-  nw.placeholder=t("اسم المصدر الجديد");nw.required=true;nw.maxLength=cur.maxLength=40;
-  no.type="button";no.onclick=close;
-  f.onsubmit=async e=>{
-    e.preventDefault();
-    const list=sources.length?[...sources]:[cur.value.trim()],n=nw.value.trim();
-    if(!list[0]||!n)return;
-    close();
-    if(list.includes(n))await ask(t("هالاسم موجود"));else await saveSources([...list,n]);
-    manageSources();
-  };
-  bar.append(no,ok);
-  f.append(nw,bar);
-  d.append(f);
-  document.body.append(d);
-  d.showModal();
-}
 function sourcesCard(){
   const c=el("div","card"),month=key(new Date()).slice(0,7);
   c.append(el("h2","","💼 "+t("الدخل حسب المصدر")));
@@ -998,7 +967,7 @@ async function delSection(sec){
   if(notReady())return;
   const{error}=await sb.from("sections").delete().eq("id",sec.id);
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
-  sections=sections.filter(x=>x.id!==sec.id);tab="sec";render();
+  sections=sections.filter(x=>x.id!==sec.id);tab="dash";render();
 }
 function dedCheck(on){
   const l=el("label","l full"),c=el("input");
@@ -1007,15 +976,74 @@ function dedCheck(on){
   return{l,c};
 }
 const secMissing=()=>el("div","card msg",t("جدول الأقسام ما انعمل لسا. شغّل ملف schema_sections.sql بـSupabase."));
-function renderSections(box){
-  if(secErr){box.append(secMissing());return}
-  const nc=el("div","card"),nf=el("form"),nm=el("input","full"),mk=el("button","go full",t("إنشاء")),ci=cfgInputs({},false);
-  nc.append(el("h2","","➕ "+t("قسم جديد")));
-  nm.placeholder=t("اسم القسم");nm.required=true;nm.maxLength=40;
-  nf.append(nm,...ci.nodes,mk);
-  nf.onsubmit=e=>{e.preventDefault();const n=nm.value.trim();if(n){mk.disabled=true;addSection(n,ci.ded(),ci.cfg())}};
-  nc.append(nf);
-  box.append(nc,el("div","card msg",t("كل قسم بتعملو بيبيّن فوق بصفحة لحالو.")));
+function delRow(name,onDel){
+  const r=el("div","row"),b=el("button","mini del",t("محي"));
+  b.type="button";b.style.flex="0 0 auto";
+  b.onclick=onDel;
+  r.append(el("div","n",name),b);
+  return r;
+}
+function renderDash(box){
+  /* مصادر الدخل */
+  const sc=el("div","card"),sf=el("form"),cur=el("input","full"),nw=el("input","full"),sa=el("button","go full",t("زيد مصدر"));
+  sc.append(el("h2","","💼 "+t("مصادر الدخل")));
+  if(!sources.length)sc.append(el("div","msg",t("ما عندك مصادر دخل بعد.")));
+  sources.forEach(n=>sc.append(delRow(n,async()=>{
+    if(await ask(t("شيل هالمصدر؟ الحركات بتضل محفوظة."),true)&&await askPassword())saveSources(sources.filter(x=>x!==n));
+  })));
+  if(!sources.length){cur.placeholder=t("اسم مصدر دخلك الحالي");cur.required=true;sf.append(cur)}
+  nw.placeholder=t("اسم المصدر الجديد");nw.required=true;nw.maxLength=cur.maxLength=40;
+  sf.append(nw,sa);
+  sf.onsubmit=e=>{
+    e.preventDefault();
+    const list=sources.length?[...sources]:[cur.value.trim()],n=nw.value.trim();
+    if(!list[0]||!n)return;
+    if(list.includes(n))return ask(t("هالاسم موجود"));
+    saveSources([...list,n]);
+  };
+  sc.append(sf);
+  box.append(sc);
+
+  /* الأقسام */
+  const ec=el("div","card");
+  ec.append(el("h2","","📌 "+t("أقسامي")));
+  if(secErr)ec.append(secMissing());
+  else{
+    if(!sections.length)ec.append(el("div","msg",t("ما عندك أقسام بعد.")));
+    sections.forEach(sec=>ec.append(delRow(sec.name,async()=>{
+      const msg=(sec.items||[]).some(x=>x.dep)?"حذف القسم وكل يلي فيه؟ دفعاتو بترجع على رصيدك.":"حذف القسم وكل يلي فيه؟";
+      if(await ask(t(msg),true)&&await askPassword())delSection(sec);
+    })));
+    const nf=el("form"),nm=el("input","full"),mk=el("button","go full",t("إنشاء")),ci=cfgInputs({},false);
+    nm.placeholder=t("اسم القسم");nm.required=true;nm.maxLength=40;
+    nf.append(el("h3","",t("قسم جديد")),nm,...ci.nodes,mk);
+    nf.onsubmit=e=>{e.preventDefault();const n=nm.value.trim();if(n){mk.disabled=true;addSection(n,ci.ded(),ci.cfg())}};
+    ec.append(nf);
+  }
+  box.append(ec);
+
+  /* كلمة السر */
+  const pc=el("div","card"),pf=el("form"),old=el("input","full"),p1=el("input","full"),p2=el("input","full"),
+        msg=el("div","err full"),go=el("button","go full",t("حفظ"));
+  pc.append(el("h2","","🔒 "+t("تغيير كلمة السر")));
+  [old,p1,p2].forEach(i=>{i.type="password";i.required=true});
+  old.placeholder=t("كلمة السر الحالية");old.autocomplete="current-password";
+  p1.placeholder=t("كلمة السر الجديدة (6 أحرف على الأقل)");p2.placeholder=t("أعد كتابتها");
+  p1.minLength=6;p1.autocomplete=p2.autocomplete="new-password";
+  pf.append(old,p1,p2,go,msg);
+  pf.onsubmit=async e=>{
+    e.preventDefault();msg.textContent="";
+    if(p1.value!==p2.value){msg.textContent=t("كلمتين السر مش متطابقتين");return}
+    go.disabled=true;
+    let{error}=await sb.auth.signInWithPassword({email:userEmail,password:old.value});
+    if(error){go.disabled=false;msg.textContent=t("كلمة السر غلط");return}
+    ({error}=await sb.auth.updateUser({password:p1.value}));
+    go.disabled=false;
+    if(error){msg.textContent=error.message;return}
+    pf.reset();ask(t("تغيّرت كلمة السر"));
+  };
+  pc.append(pf);
+  box.append(pc);
 }
 function renderSection(box,sec){
   const items=sec.items||[],cfg=secCfg[sec.id]||{},ded=deduct.includes(sec.id);
@@ -1069,14 +1097,12 @@ function renderSection(box,sec){
   });
   box.append(lc);
 
-  const sc=el("div","card"),det=el("details"),sf=el("form"),ci=cfgInputs(cfg,ded),sv=el("button","go full",t("حفظ")),rm=el("button","link",t("حذف القسم"));
+  const sc=el("div","card"),det=el("details"),sf=el("form"),ci=cfgInputs(cfg,ded),sv=el("button","go full",t("حفظ"));
   det.open=!!openS[sec.id];
   det.ontoggle=()=>openS[sec.id]=det.open;
   sf.append(...ci.nodes,sv);
   sf.onsubmit=e=>{e.preventDefault();sv.disabled=true;openS[sec.id]=false;setSecCfg(sec.id,ci.cfg(),ci.ded())};
-  rm.type="button";
-  rm.onclick=async()=>{if(await ask(t(items.some(x=>x.dep)?"حذف القسم وكل يلي فيه؟ دفعاتو بترجع على رصيدك.":"حذف القسم وكل يلي فيه؟"),true))delSection(sec)};
-  det.append(el("summary","",t("⚙️ إعدادات القسم")),sf,rm);
+  det.append(el("summary","",t("⚙️ إعدادات القسم")),sf);
   sc.append(det);
   box.append(sc);
 }
@@ -1521,6 +1547,7 @@ function renderDebts(box){
       const d=el("button","mini del",t("حذف"));
       d.onclick=async()=>{
         if(!await ask(t("حذف هالسطر؟"),true))return;
+        if(isDebt&&!await askPassword())return;
         r.classList.add("out");
         setTimeout(()=>delDebt(x.id),240);
       };
@@ -1621,12 +1648,10 @@ function render(){
     ["ledger","📒",t("الدفتر")],
     ["debts","🤝",t("الديون")],
     ["arch","🗂️",t("الأرشيف")],
-    ...sections.map(x=>["s:"+x.id,"📌",x.name]),
-    ["sec","➕",t("قسم")]
+    ...sections.map(x=>["s:"+x.id,"📌",x.name])
   ].forEach(([k,ico,label])=>{
     const b=el("button",tab===k?"on":"");
-    if(k==="sec")b.classList.add("add-tab");
-    else if(k.startsWith("s:"))b.classList.add("sec-tab");
+    if(k.startsWith("s:"))b.classList.add("sec-tab");
     b.append(el("span","ico",ico),document.createTextNode(label));
     b.onclick=()=>{tab=k;editRow=null;editDebt=null;intro=true;render()};
     nav.append(b);
@@ -1637,10 +1662,10 @@ function render(){
   intro=false;
   if(tab==="ledger")renderLedger(box);
   else if(tab==="debts")renderDebts(box);
-  else if(tab==="sec")renderSections(box);
+  else if(tab==="dash")renderDash(box);
   else if(tab.startsWith("s:")){
     const sec=sections.find(x=>"s:"+x.id===tab);
-    if(sec)renderSection(box,sec);else renderSections(box);
+    if(sec)renderSection(box,sec);else renderDash(box);
   }
   else renderArchive(box);
   [...box.children].forEach((c,i)=>c.style.setProperty("--i",i));
@@ -1788,7 +1813,7 @@ curToggle.onclick=()=>{
   if(!outBtn.hidden)render();
 };
 outBtn.onclick=()=>sb.auth.signOut();
-document.getElementById("srcBtn").onclick=manageSources;
+document.getElementById("srcBtn").onclick=()=>{tab="dash";editRow=null;editDebt=null;intro=true;render()};
 
 sb.auth.onAuthStateChange((ev,s)=>{
   if(ev==="PASSWORD_RECOVERY"){showReset();return}
