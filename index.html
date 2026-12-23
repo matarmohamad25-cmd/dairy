@@ -514,6 +514,7 @@ let lang="ar";
 try{lang=localStorage.getItem("lang")||"ar"}catch(e){}
 
 const EN={
+  "راتب": "Salary",
   "حسابي": "Account",
   "مصادر الدخل": "Income sources",
   "ما عندك أقسام بعد.": "No sections yet.",
@@ -1088,7 +1089,7 @@ function renderSection(box,sec){
   const lc=el("div","card");
   if(!items.length)lc.append(el("div","msg",t("ما في شي بهالقسم.")));
   items.map((x,i)=>[x,i]).reverse().forEach(([x,i])=>{
-    const r=readRow(x,true),del=el("button","mini del",t("حذف"));
+    const r=readRow(x,sec.name),del=el("button","mini del",t("حذف"));
     if(x.dep)r.querySelector("small").textContent=t("دفعة");
     if(x.day)r.querySelector("small").append(" • "+dl(x.day));
     del.onclick=async()=>{if(await ask(t("حذف هالحركة؟"),true))saveSection(sec,items.filter((_,j)=>j!==i))};
@@ -1147,7 +1148,7 @@ function txRow(k,idx,x){
   if(flash&&flash.k===k&&flash.i===idx){r.classList.add("flash");flash=null}
 
   const left=el("div","n");
-  const title=el("div","title-txt",x.n||t("بدون وصف"));
+  const title=el("div","title-txt",x.n||defTitle(x));
   const sub=el("small",x.t,(x.t==="in"?t("دخل"):t("مصروف"))+(multiSrc()&&x.t==="in"&&!x.debt?" • "+srcOf(x):""));
   if(x.debt)sub.append(" • "+t("الديون"));
   left.append(title,sub);
@@ -1188,10 +1189,12 @@ function dayCard(k,dItems,open){
   return c;
 }
 
+/* عنوان تلقائي لأي حركة ما إلها وصف */
+const defTitle=(x,sec)=>sec||(x.t==="in"?(multiSrc()?srcOf(x):t("راتب")):t("مصروف"));
 function readRow(x,plain){
   const r=el("div","row");
   const left=el("div","n");
-  left.append(el("div","title-txt",x.n||t("بدون وصف")),el("small",x.t,(x.t==="in"?t("دخل"):t("مصروف"))+(multiSrc()&&x.t==="in"&&!x.debt&&!plain?" • "+srcOf(x):"")));
+  left.append(el("div","title-txt",x.n||defTitle(x,plain)),el("small",x.t,(x.t==="in"?t("دخل"):t("مصروف"))+(multiSrc()&&x.t==="in"&&!x.debt&&!plain?" • "+srcOf(x):"")));
   const amtEl=el("div","row-amt num "+(x.t==="in"?"in":"ex"),(x.t==="in"?"+":"-")+money(x.a,x.cur));
   r.append(left,amtEl);
   return r;
