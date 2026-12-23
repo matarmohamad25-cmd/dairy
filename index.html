@@ -514,6 +514,16 @@ let lang="ar";
 try{lang=localStorage.getItem("lang")||"ar"}catch(e){}
 
 const EN={
+  "قسم": "New",
+  "عدد الدفعات (اختياري)": "Number of payments (optional)",
+  "قيمة الدفعة (اختياري)": "Payment amount (optional)",
+  "الدفعات": "Payments",
+  "الأيام": "Days",
+  "باقي دفعات": "Payments left",
+  "باقي تدفع": "Left to pay",
+  "المدفوع": "Paid",
+  "⚙️ إعدادات القسم": "⚙️ Section settings",
+  "كل قسم بتعملو بيبيّن فوق بصفحة لحالو.": "Each section you create gets its own page in the top bar.",
   "دفعاتو بتنخصم من رصيدي (متل الجمعية)": "Its payments are deducted from my balance (like a savings circle)",
   "دفعة (بتنخصم من رصيدي)": "Payment (deducted from my balance)",
   "دخل (قبض)": "Money received",
@@ -955,12 +965,28 @@ async function loadSections(){
   secErr=false;sections=data||[];
   return true;
 }
-async function addSection(name,ded){
+let secCfg={};
+async function setSecCfg(id,cfg,ded){
+  const all={...secCfg,[id]:cfg},list=deduct.filter(x=>x!==id);
+  if(ded)list.push(id);
+  const{error}=await sb.auth.updateUser({data:{secCfg:all,deduct:list}});
+  if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
+  secCfg=all;deduct=list;render();
+}
+function cfgInputs(cfg,ded){
+  const n=el("input","full"),a=el("input","full"),cs=curSel(cfg.c||disp),d=dedCheck(ded);
+  n.type=a.type="number";n.min=1;a.step="any";a.min=0;
+  n.placeholder=t("عدد الدفعات (اختياري)");a.placeholder=t("قيمة الدفعة (اختياري)");
+  n.value=cfg.n||"";a.value=cfg.a||"";
+  return{nodes:[d.l,n,a,cs],ded:()=>d.c.checked,
+    cfg:()=>({n:parseInt(n.value,10)||0,a:amt_(parseFloat(a.value),cs.value)||0,c:cs.value})};
+}
+async function addSection(name,ded,cfg){
   if(notReady())return;
   const{data,error}=await sb.from("sections").insert({name}).select("id,name,items").single();
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
-  sections.push(data);openS[data.id]=true;render();
-  if(ded)await setDeduct(data.id,true);
+  sections.push(data);tab="s:"+data.id;render();
+  await setSecCfg(data.id,cfg,ded);
 }
 async function saveSection(sec,items){
   if(notReady())return;
@@ -972,7 +998,7 @@ async function delSection(sec){
   if(notReady())return;
   const{error}=await sb.from("sections").delete().eq("id",sec.id);
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
-  sections=sections.filter(x=>x.id!==sec.id);render();
+  sections=sections.filter(x=>x.id!==sec.id);tab="sec";render();
 }
 function dedCheck(on){
   const l=el("label","l full"),c=el("input");
@@ -980,63 +1006,79 @@ function dedCheck(on){
   l.append(c,document.createTextNode(t("دفعاتو بتنخصم من رصيدي (متل الجمعية)")));
   return{l,c};
 }
+const secMissing=()=>el("div","card msg",t("جدول الأقسام ما انعمل لسا. شغّل ملف schema_sections.sql بـSupabase."));
 function renderSections(box){
-  if(secErr){box.append(el("div","card msg",t("جدول الأقسام ما انعمل لسا. شغّل ملف schema_sections.sql بـSupabase.")));return}
-  const nc=el("div","card"),nf=el("form"),nm=el("input","full"),mk=el("button","go full",t("إنشاء"));
+  if(secErr){box.append(secMissing());return}
+  const nc=el("div","card"),nf=el("form"),nm=el("input","full"),mk=el("button","go full",t("إنشاء")),ci=cfgInputs({},false);
   nc.append(el("h2","","➕ "+t("قسم جديد")));
   nm.placeholder=t("اسم القسم");nm.required=true;nm.maxLength=40;
-  const nd=dedCheck(false);
-  nf.append(nm,nd.l,mk);
-  nf.onsubmit=e=>{e.preventDefault();const n=nm.value.trim();if(n){mk.disabled=true;addSection(n,nd.c.checked)}};
+  nf.append(nm,...ci.nodes,mk);
+  nf.onsubmit=e=>{e.preventDefault();const n=nm.value.trim();if(n){mk.disabled=true;addSection(n,ci.ded(),ci.cfg())}};
   nc.append(nf);
-  box.append(nc);
-  if(!sections.length){box.append(el("div","card msg",t("ما عندك أقسام. اعمل أول قسم وسمّيه متل ما بدك.")));return}
-  sections.forEach(sec=>{
-    const items=sec.items||[],tt=totals(items.filter(x=>!x.dep)),net=tt.i-tt.e;
-    const ded=deduct.includes(sec.id),paid=totals(items.filter(x=>x.dep)).e;
-    const c=el("div","card"),det=el("details"),sum=el("summary","between");
-    det.open=!!openS[sec.id];
-    det.ontoggle=()=>openS[sec.id]=det.open;
-    const badges=el("span");
-    if(ded||paid)badges.append(el("span","badge gold num",t("مجموع المدفوع: ")+money(paid)));
-    if(!ded||net)badges.append(el("span","badge num "+(net>=0?"in":"ex"),t("الرصيد")+": "+money(net)));
-    sum.append(el("b","",sec.name),badges);
+  box.append(nc,el("div","card msg",t("كل قسم بتعملو بيبيّن فوق بصفحة لحالو.")));
+}
+function renderSection(box,sec){
+  const items=sec.items||[],cfg=secCfg[sec.id]||{},ded=deduct.includes(sec.id);
+  const tt=totals(items.filter(x=>!x.dep)),net=tt.i-tt.e;
+  const pays=items.filter(x=>ded?x.dep:x.t==="ex"),paid=totals(pays).e;
 
-    const f=el("form"),ty=el("select","full"),am=el("input","full"),cs=curSel(disp),nt=el("input","full"),go=el("button","go full",t("إضافة"));
-    (ded?[["dep","دفعة (بتنخصم من رصيدي)"],["in","دخل (قبض)"],["ex","مصروف"]]:[["in","دخل"],["ex","مصروف"]]).forEach(([v,l])=>{const o=el("option","",t(l));o.value=v;ty.append(o)});
-    am.type="number";am.step="any";am.required=true;am.placeholder=t("المبلغ");
-    nt.placeholder=t("على شو؟ (اختياري)");
-    const dy=el("input","full");dy.type="date";dy.value=key(new Date());dy.required=true;
-    f.append(ty,am,cs,hintFor(am,cs),dy,nt,go);
-    f.onsubmit=e=>{
-      e.preventDefault();
-      const v=amt_(parseFloat(am.value),cs.value);
-      if(!v||v<=0)return ask(t("اكتب مبلغ صحيح"));
-      go.disabled=true;
-      const dep=ty.value==="dep",it={t:dep?"ex":ty.value,a:v,cur:cs.value,n:nt.value.trim(),day:dy.value};
-      if(dep)it.dep=true;
-      saveSection(sec,[...items,it]);
-    };
-    const dc=dedCheck(ded);
-    dc.c.onchange=()=>setDeduct(sec.id,dc.c.checked);
-    det.append(sum,dc.l,f);
+  const hero=el("div","card hero");
+  hero.append(el("span","lab",sec.name),el("div","big num "+(ded||net>=0?"in":"ex"),money(ded?paid:net)),
+    el("span","lab",t(ded?"المدفوع":"الرصيد")));
+  const g=el("div","stats-grid");
+  const stat=(label,val)=>{const x=el("div","stat-box");x.append(el("small","",t(label)),el("b","num",val));g.append(x)};
+  stat("الدفعات",pays.length+(cfg.n?" / "+cfg.n:""));
+  stat("الأيام",String(new Set(pays.map(x=>x.day)).size));
+  if(cfg.n){
+    const left=Math.max(0,cfg.n-pays.length);
+    stat("باقي دفعات",String(left));
+    if(cfg.a)stat("باقي تدفع",money(Math.max(0,cv(cfg.n*cfg.a,cfg.c)-paid)));
+  }
+  if(ded&&(tt.i||tt.e))stat("الرصيد",money(net));
+  hero.append(g);
+  box.append(hero);
 
-    if(!items.length)det.append(el("div","msg",t("ما في شي بهالقسم.")));
-    items.map((x,i)=>[x,i]).reverse().forEach(([x,i])=>{
-      const r=readRow(x,true),del=el("button","mini del",t("حذف"));
-      if(x.dep)r.querySelector("small").textContent=t("دفعة");
-      if(x.day)r.querySelector("small").append(" • "+dl(x.day));
-      del.onclick=async()=>{if(await ask(t("حذف هالحركة؟"),true))saveSection(sec,items.filter((_,j)=>j!==i))};
-      r.append(del);
-      det.append(r);
-    });
+  const fc=el("div","card"),f=el("form"),ty=el("select","full"),am=el("input","full"),cs=curSel(cfg.a?cfg.c:disp),
+        dy=el("input","full"),nt=el("input","full"),go=el("button","go full",t("إضافة"));
+  (ded?[["dep","دفعة (بتنخصم من رصيدي)"],["in","دخل (قبض)"],["ex","مصروف"]]:[["ex","مصروف"],["in","دخل"]]).forEach(([v,l])=>{const o=el("option","",t(l));o.value=v;ty.append(o)});
+  am.type="number";am.step="any";am.required=true;am.placeholder=t("المبلغ");am.value=cfg.a||"";
+  dy.type="date";dy.value=key(new Date());dy.required=true;
+  nt.placeholder=t("على شو؟ (اختياري)");
+  f.append(ty,am,cs,hintFor(am,cs),dy,nt,go);
+  f.onsubmit=e=>{
+    e.preventDefault();
+    const v=amt_(parseFloat(am.value),cs.value);
+    if(!v||v<=0)return ask(t("اكتب مبلغ صحيح"));
+    go.disabled=true;
+    const dep=ty.value==="dep",it={t:dep?"ex":ty.value,a:v,cur:cs.value,n:nt.value.trim(),day:dy.value};
+    if(dep)it.dep=true;
+    saveSection(sec,[...items,it]);
+  };
+  fc.append(f);
+  box.append(fc);
 
-    const rm=el("button","link",t("حذف القسم"));
-    rm.onclick=async()=>{if(await ask(t(items.some(x=>x.dep)?"حذف القسم وكل يلي فيه؟ دفعاتو بترجع على رصيدك.":"حذف القسم وكل يلي فيه؟"),true))delSection(sec)};
-    det.append(rm);
-    c.append(det);
-    box.append(c);
+  const lc=el("div","card");
+  if(!items.length)lc.append(el("div","msg",t("ما في شي بهالقسم.")));
+  items.map((x,i)=>[x,i]).reverse().forEach(([x,i])=>{
+    const r=readRow(x,true),del=el("button","mini del",t("حذف"));
+    if(x.dep)r.querySelector("small").textContent=t("دفعة");
+    if(x.day)r.querySelector("small").append(" • "+dl(x.day));
+    del.onclick=async()=>{if(await ask(t("حذف هالحركة؟"),true))saveSection(sec,items.filter((_,j)=>j!==i))};
+    r.append(del);
+    lc.append(r);
   });
+  box.append(lc);
+
+  const sc=el("div","card"),det=el("details"),sf=el("form"),ci=cfgInputs(cfg,ded),sv=el("button","go full",t("حفظ")),rm=el("button","link",t("حذف القسم"));
+  det.open=!!openS[sec.id];
+  det.ontoggle=()=>openS[sec.id]=det.open;
+  sf.append(...ci.nodes,sv);
+  sf.onsubmit=e=>{e.preventDefault();sv.disabled=true;openS[sec.id]=false;setSecCfg(sec.id,ci.cfg(),ci.ded())};
+  rm.type="button";
+  rm.onclick=async()=>{if(await ask(t(items.some(x=>x.dep)?"حذف القسم وكل يلي فيه؟ دفعاتو بترجع على رصيدك.":"حذف القسم وكل يلي فيه؟"),true))delSection(sec)};
+  det.append(el("summary","",t("⚙️ إعدادات القسم")),sf,rm);
+  sc.append(det);
+  box.append(sc);
 }
 
 function txRow(k,idx,x){
@@ -1579,9 +1621,12 @@ function render(){
     ["ledger","📒",t("الدفتر")],
     ["debts","🤝",t("الديون")],
     ["arch","🗂️",t("الأرشيف")],
-    ["sec","📁",t("أقسامي")]
+    ...sections.map(x=>["s:"+x.id,"📌",x.name]),
+    ["sec","➕",t("قسم")]
   ].forEach(([k,ico,label])=>{
     const b=el("button",tab===k?"on":"");
+    if(k==="sec")b.classList.add("add-tab");
+    else if(k.startsWith("s:"))b.classList.add("sec-tab");
     b.append(el("span","ico",ico),document.createTextNode(label));
     b.onclick=()=>{tab=k;editRow=null;editDebt=null;intro=true;render()};
     nav.append(b);
@@ -1593,9 +1638,15 @@ function render(){
   if(tab==="ledger")renderLedger(box);
   else if(tab==="debts")renderDebts(box);
   else if(tab==="sec")renderSections(box);
+  else if(tab.startsWith("s:")){
+    const sec=sections.find(x=>"s:"+x.id===tab);
+    if(sec)renderSection(box,sec);else renderSections(box);
+  }
   else renderArchive(box);
   [...box.children].forEach((c,i)=>c.style.setProperty("--i",i));
   app.append(box);
+  const on=nav.querySelector(".on");
+  if(on)nav.scrollLeft+=on.getBoundingClientRect().left+on.offsetWidth/2-nav.getBoundingClientRect().left-nav.offsetWidth/2;
 }
 
 /* ---------- الحسابات وتسجيل الدخول ---------- */
@@ -1746,13 +1797,14 @@ sb.auth.onAuthStateChange((ev,s)=>{
     userEmail=s.user.email||"";
     sources=Array.isArray(m.sources)?m.sources:[];
     deduct=Array.isArray(m.deduct)?m.deduct:[];
+    secCfg=m.secCfg||{};
     userName=(m.first_name||"")+(m.last_name?" "+m.last_name:"");
     hello.textContent=(userName?t("أهلاً ")+userName+" • ":"")+t("● متصل، بياناتك محفوظة");
     /* setTimeout: استدعاء Supabase من جوّا هالـ callback ممكن يعلّق التطبيق */
     if(s.user.id!==uid){uid=s.user.id;setTimeout(load,0)}
   }else{
     if(ev==="SIGNED_OUT"&&uid){try{localStorage.removeItem(cacheKey())}catch(e){}}
-    uid=null;synced=false;days={};debts=[];sections=[];sources=[];deduct=[];openS={};userName="";hello.textContent="";showLogin();
+    uid=null;synced=false;days={};debts=[];sections=[];sources=[];deduct=[];secCfg={};openS={};userName="";hello.textContent="";showLogin();
   }
 });
 </script>

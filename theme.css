@@ -28,6 +28,10 @@ nav button:nth-child(1){--i-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www
 nav button:nth-child(2){--i-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M8 3L4 7l4 4M4 7h16m-4 14l4-4-4-4m4 4H4'/%3E%3C/svg%3E")}
 nav button:nth-child(3){--i-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 4h18v4H3zm2 4v12h14V8M10 12h4'/%3E%3C/svg%3E")}
 nav button:nth-child(4){--i-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 6h6l2 2h10v11H3z'/%3E%3C/svg%3E")}
+nav button.sec-tab{--i-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 6h6l2 2h10v11H3z'/%3E%3C/svg%3E")}
+nav button.add-tab{--i-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E")}
+nav{overflow-x:auto;scrollbar-width:none}
+nav button{flex:1 0 auto}
 
 .card,details.person-card{padding:20px;box-shadow:var(--shadow-sm)}
 .card.hero{background:#fff;border-top:2px solid var(--gold);box-shadow:var(--shadow-sm);text-align:center}
