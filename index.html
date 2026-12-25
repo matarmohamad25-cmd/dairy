@@ -555,6 +555,8 @@ const EN={
   "وين بتنزاد؟": "Add it to?",
   "أقسامي": "Sections",
   "قسم جديد": "New section",
+  "شو بدك يبيّن بالقسم؟": "What should the section show?",
+  "المجموع": "Total",
   "اسم القسم": "Section name",
   "إنشاء": "Create",
   "حذف القسم": "Delete section",
@@ -943,13 +945,29 @@ async function setSecCfg(id,cfg,ded){
   if(error){ask(t("ما انحفظ، جرب كمان مرة"));return}
   secCfg=all;deduct=list;render();
 }
+/* خانات يلي بيختار صاحب القسم إنو تبيّن فوق */
+const SHOW=[["total","المجموع"],["in","دخل"],["ex","مصروف"],["pays","الدفعات"],["days","الأيام"]];
+const defShow=(ded,n)=>ded||n?["total","pays","days"]:["total","in","ex"];
 function cfgInputs(cfg,ded){
   const n=el("input","full"),a=el("input","full"),cs=curSel(cfg.c||disp),d=dedCheck(ded);
   n.type=a.type="number";n.min=1;a.step="any";a.min=0;
   n.placeholder=t("عدد الدفعات (اختياري)");a.placeholder=t("قيمة الدفعة (اختياري)");
   n.value=cfg.n||"";a.value=cfg.a||"";
-  return{nodes:[d.l,n,a,cs],ded:()=>d.c.checked,
-    cfg:()=>({n:parseInt(n.value,10)||0,a:amt_(parseFloat(a.value),cs.value)||0,c:cs.value})};
+  const box=el("div","full"),on=cfg.show||defShow(ded,cfg.n);
+  let touched=!!cfg.show;
+  box.append(el("label","l",t("شو بدك يبيّن بالقسم؟")));
+  const checks=SHOW.map(([v,label])=>{
+    const l=el("label","l"),c=el("input");
+    c.type="checkbox";c.value=v;c.checked=on.includes(v);c.style.cssText="width:auto;margin-inline-end:8px";
+    c.onchange=()=>touched=true;
+    l.append(c,document.createTextNode(t(label)));
+    box.append(l);
+    return c;
+  });
+  d.c.onchange=()=>{if(!touched){const def=defShow(d.c.checked,parseInt(n.value,10));checks.forEach(c=>c.checked=def.includes(c.value))}};
+  return{nodes:[box,d.l,n,a,cs],ded:()=>d.c.checked,
+    cfg:()=>({n:parseInt(n.value,10)||0,a:amt_(parseFloat(a.value),cs.value)||0,c:cs.value,
+      show:checks.filter(c=>c.checked).map(c=>c.value)})};
 }
 async function addSection(name,ded,cfg){
   if(notReady())return;
@@ -1051,25 +1069,22 @@ function renderSection(box,sec){
   const tt=totals(items.filter(x=>!x.dep)),net=tt.i-tt.e;
   const pays=items.filter(x=>ded?x.dep:x.t==="ex"),paid=totals(pays).e;
 
-  const hero=el("div","card hero");
-  hero.append(el("span","lab",sec.name),el("div","big num "+(ded||net>=0?"in":"ex"),money(ded?paid:net)),
+  const show=cfg.show||defShow(ded,cfg.n),hero=el("div","card hero");
+  hero.append(el("span","lab",sec.name));
+  if(show.includes("total"))hero.append(el("div","big num "+(ded||net>=0?"in":"ex"),money(ded?paid:net)),
     el("span","lab",t(ded?"المدفوع":"الرصيد")));
   const g=el("div","stats-grid");
   const stat=(label,val)=>{const x=el("div","stat-box");x.append(el("small","",t(label)),el("b","num",val));g.append(x)};
-  /* القسم العادي: قديش دخل وقديش انصرف. قسم الدفعات (متل الجمعية): عدد الدفعات والأيام */
-  if(!ded&&!cfg.n){
-    stat("دخل",money(tt.i));
-    stat("مصروف",money(tt.e));
-  }else{
-    stat("الدفعات",pays.length+(cfg.n?" / "+cfg.n:""));
-    stat("الأيام",String(new Set(pays.map(x=>x.day)).size));
-  }
+  if(show.includes("in"))stat("دخل",money(tt.i));
+  if(show.includes("ex"))stat("مصروف",money(tt.e));
+  if(show.includes("pays"))stat("الدفعات",pays.length+(cfg.n?" / "+cfg.n:""));
+  if(show.includes("days"))stat("الأيام",String(new Set(pays.map(x=>x.day)).size));
   if(cfg.n){
     const left=Math.max(0,cfg.n-pays.length);
     stat("باقي دفعات",String(left));
     if(cfg.a)stat("باقي تدفع",money(Math.max(0,cv(cfg.n*cfg.a,cfg.c)-paid)));
   }
-  if(ded&&(tt.i||tt.e))stat("الرصيد",money(net));
+  if(ded&&show.includes("total")&&(tt.i||tt.e))stat("الرصيد",money(net));
   hero.append(g);
   box.append(hero);
 
