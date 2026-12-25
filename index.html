@@ -555,6 +555,9 @@ const EN={
   "وين بتنزاد؟": "Add it to?",
   "أقسامي": "Sections",
   "قسم جديد": "New section",
+  "الأقسام": "Sections",
+  "الإعدادات": "Settings",
+  "✕ خروج": "✕ Leave",
   "شو بدك يبيّن بالقسم؟": "What should the section show?",
   "المجموع": "Total",
   "اسم القسم": "Section name",
@@ -1665,9 +1668,32 @@ function renderDebts(box){
   addArchive();
 }
 
+/* ---------- صفحة الإعدادات: شاشة لحالها مع شريط خاص وزر خروج ---------- */
+let backTab="ledger",setTab=0;
+function renderSettings(){
+  const top=el("div","between set-top"),out=el("button","mini",t("✕ خروج"));
+  out.type="button";
+  out.onclick=()=>{tab=backTab;intro=true;render()};
+  top.append(el("h2","","⚙️ "+t("الإعدادات")),out);
+  const nav=el("nav","snav");
+  ["مصادر الدخل","الأقسام","كلمة السر"].forEach((l,i)=>{
+    const b=el("button",setTab===i?"on":"",t(l));
+    b.type="button";
+    b.onclick=()=>{setTab=i;intro=true;render()};
+    nav.append(b);
+  });
+  const all=el("div"),box=el("div",intro?"anim":"");
+  intro=false;
+  renderDash(all);
+  box.append(all.children[setTab]);
+  app.append(top,nav,box);
+}
+
 function render(){
   saveCache();
   app.innerHTML="";
+  document.body.classList.toggle("settings",tab==="dash");
+  if(tab==="dash")return renderSettings();
   const nav=el("nav");
   [
     ["ledger","📒",t("الدفتر")],
@@ -1722,6 +1748,7 @@ async function load(){
 }
 
 function showLogin(){
+  document.body.classList.remove("settings");tab="ledger";
   outBtn.hidden=true;
   document.getElementById("srcBtn").hidden=true;
   document.querySelectorAll("dialog").forEach(d=>d.remove());
@@ -1838,7 +1865,7 @@ curToggle.onclick=()=>{
   if(!outBtn.hidden)render();
 };
 outBtn.onclick=()=>sb.auth.signOut();
-document.getElementById("srcBtn").onclick=()=>{tab="dash";editRow=null;editDebt=null;intro=true;render()};
+document.getElementById("srcBtn").onclick=()=>{if(tab!=="dash")backTab=tab;setTab=0;tab="dash";editRow=null;editDebt=null;intro=true;render()};
 
 sb.auth.onAuthStateChange((ev,s)=>{
   if(ev==="PASSWORD_RECOVERY"){showReset();return}

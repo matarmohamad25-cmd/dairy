@@ -62,3 +62,10 @@ button.go{background:var(--primary);border-radius:12px;font-size:13px;box-shadow
 /* no empty cell in forms */
 form .hint{grid-column:1/-1}
 form .hint:empty{display:none}
+
+/* صفحة الإعدادات: منخبّي الترويسة */
+body.settings header{display:none}
+body.settings main{margin-top:0;padding-top:calc(16px + env(safe-area-inset-top,0px))}
+.set-top{margin-bottom:12px}
+.set-top h2{margin:0}
+nav.snav button::before{display:none}
