@@ -70,3 +70,20 @@ body.settings main{margin-top:0;padding-top:calc(16px + env(safe-area-inset-top,
 .set-top h2{margin:0}
 nav.snav button::before{display:none}
 .set-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+
+/* قايمة التبويبات (لما يكثر الأقسام) */
+.tabmenu{position:sticky;top:calc(10px + env(safe-area-inset-top,0px));z-index:20;margin-bottom:16px;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:18px;padding:6px;box-shadow:var(--shadow-md)}
+.tm-row{display:flex;align-items:center;gap:12px;min-height:44px}
+.hamb{flex:0 0 44px;height:44px;border:0;border-radius:13px;background:var(--primary);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0;box-shadow:0 4px 12px rgba(11,59,50,.24)}
+.hamb span{display:block;width:18px;height:2px;border-radius:2px;background:#fff;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
+.tabmenu.open .hamb span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.tabmenu.open .hamb span:nth-child(2){opacity:0;transform:scaleX(.2)}
+.tabmenu.open .hamb span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.tm-title{font-weight:700;font-size:16px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tm-panel{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:0;opacity:0;overflow:hidden;transition:max-height .4s cubic-bezier(.2,.8,.2,1),opacity .25s ease,margin .4s ease}
+.tabmenu.open .tm-panel{max-height:420px;opacity:1;margin-top:8px}
+.tm-panel button{border:0;background:#F1F5F9;color:var(--muted);font:inherit;font-size:14px;font-weight:700;padding:11px 10px;border-radius:13px;cursor:pointer;display:flex;align-items:center;gap:6px;min-width:0;opacity:0;transform:translateY(-8px);transition:opacity .2s ease,transform .3s cubic-bezier(.2,.8,.2,1),background .2s ease,color .2s ease}
+.tm-panel button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabmenu.open .tm-panel button{opacity:1;transform:none;transition-delay:var(--d,0ms),var(--d,0ms),0s,0s}
+.tm-panel button.on{background:var(--primary);color:#fff;box-shadow:0 4px 12px rgba(11,59,50,.24)}
+@media (prefers-reduced-motion:reduce){.hamb span,.tm-panel,.tm-panel button{transition:none!important}}
