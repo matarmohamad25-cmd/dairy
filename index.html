@@ -495,7 +495,6 @@ dialog.ask .no{background:var(--surface-alt);border:1.5px solid var(--border);co
         </div>
       </div>
     </div>
-    <span id="pageName" class="page-name"></span>
     <div class="top-actions">
       <button id="curToggle" class="pill-btn gold num"></button>
       <button id="lang" class="pill-btn"></button>
@@ -1727,7 +1726,7 @@ function render(){
     hT.append(b);
   });
   const cur=tabs.find(x=>x[0]===tab);
-  document.getElementById("pageName").textContent=cur?cur[2]:"";
+  app.append(el("div","page-title",cur?cur[2]:""));
 
   const box=el("div",intro?"anim":"");
   intro=false;
@@ -1743,7 +1742,8 @@ function render(){
   app.append(box);
 }
 
-/* القايمة تسكّر لما تكبس برا */
+/* القايمة تسكّر لما تسحب الصفحة أو تكبس برا */
+window.addEventListener("scroll",()=>document.querySelectorAll(".hdr-menu.open").forEach(m=>m.classList.remove("open")),{passive:true});
 document.addEventListener("click",e=>{
   document.querySelectorAll(".hdr-menu.open").forEach(m=>{
     if(!m.contains(e.target)||e.target.closest(".hdr-panel button"))m.classList.remove("open");
@@ -1891,7 +1891,18 @@ curToggle.onclick=()=>{
 };
 outBtn.onclick=()=>sb.auth.signOut();
 {const hm=document.querySelector(".hdr-menu"),hb=document.getElementById("menuBtn");
-hb.onclick=e=>{e.stopPropagation();const o=!hm.classList.contains("open");hm.classList.toggle("open",o);hb.setAttribute("aria-expanded",String(o))};}
+hb.onclick=e=>{
+  e.stopPropagation();
+  const o=!hm.classList.contains("open"),pn=hm.querySelector(".hdr-panel");
+  if(o){
+    /* القايمة fixed عشان ما تنقص من الهيدر، فبنحسب مكانها من الزر */
+    const r=hb.getBoundingClientRect();
+    pn.style.top=(r.bottom+8)+"px";
+    if(r.left<innerWidth/2){pn.style.left=r.left+"px";pn.style.right="auto"}
+    else{pn.style.right=(innerWidth-r.right)+"px";pn.style.left="auto"}
+  }
+  hm.classList.toggle("open",o);hb.setAttribute("aria-expanded",String(o));
+};}
 document.getElementById("srcBtn").onclick=()=>{if(tab!=="dash")backTab=tab;setTab=0;tab="dash";editRow=null;editDebt=null;intro=true;render()};
 
 sb.auth.onAuthStateChange((ev,s)=>{

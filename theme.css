@@ -79,7 +79,7 @@ nav.snav button::before{display:none}
 .hdr-menu.open .hdr-burger span:nth-child(1){transform:translateY(7px) rotate(45deg)}
 .hdr-menu.open .hdr-burger span:nth-child(2){opacity:0;transform:scaleX(.2)}
 .hdr-menu.open .hdr-burger span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
-.hdr-panel{position:absolute;top:calc(100% + 8px);inset-inline-start:0;min-width:190px;display:flex;flex-direction:column;gap:6px;padding:8px;background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-md);z-index:30;opacity:0;transform:translateY(-8px) scale(.98);pointer-events:none;transition:opacity .25s ease,transform .3s cubic-bezier(.2,.8,.2,1)}
+.hdr-panel{position:fixed;min-width:190px;display:flex;flex-direction:column;gap:6px;padding:8px;background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-md);z-index:30;opacity:0;transform:translateY(-8px) scale(.98);pointer-events:none;transition:opacity .25s ease,transform .3s cubic-bezier(.2,.8,.2,1)}
 .hdr-menu.open .hdr-panel{opacity:1;transform:none;pointer-events:auto}
 #hdrTabs{display:flex;flex-direction:column;gap:6px}
 .hdr-item{width:100%;border:0;background:#F1F5F9;color:var(--ink);font:inherit;font-size:14px;font-weight:700;padding:11px 12px;border-radius:11px;text-align:start;cursor:pointer;opacity:0;transform:translateY(-6px);transition:opacity .2s ease,transform .3s cubic-bezier(.2,.8,.2,1),background .2s ease}
@@ -88,5 +88,5 @@ nav.snav button::before{display:none}
 .hdr-item.danger{color:#B42318}
 .hdr-item.on{background:var(--primary);color:#fff}
 .hdr-sep{height:1px;background:var(--border);margin:4px 6px}
-.page-name{flex:1;min-width:0;text-align:center;font-weight:700;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
 @media (prefers-reduced-motion:reduce){.hdr-burger span,.hdr-panel,.hdr-item{transition:none!important}}
+.page-title{width:fit-content;margin:0 auto 14px;padding:8px 18px;border-radius:14px;background:#fff;border:1px solid var(--border);box-shadow:var(--shadow-sm);font-size:18px;font-weight:800;color:var(--ink);text-align:center}
