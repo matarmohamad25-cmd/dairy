@@ -488,11 +488,14 @@ dialog.ask .no{background:var(--surface-alt);border:1.5px solid var(--border);co
       <div class="hdr-menu">
         <button id="menuBtn" class="hdr-burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
         <div class="hdr-panel">
+          <div id="hdrTabs"></div>
+          <div class="hdr-sep"></div>
           <button id="srcBtn" class="hdr-item" hidden></button>
           <button id="out" class="hdr-item danger" hidden></button>
         </div>
       </div>
     </div>
+    <span id="pageName" class="page-name"></span>
     <div class="top-actions">
       <button id="curToggle" class="pill-btn gold num"></button>
       <button id="lang" class="pill-btn"></button>
@@ -1709,50 +1712,22 @@ function render(){
   app.innerHTML="";
   document.body.classList.toggle("settings",tab==="dash");
   if(tab==="dash")return renderSettings();
-  /* إذا عدد التبويبات كبير، بتنضم ورا زر "☰" وبتنفتح بحركة */
-  const TAB_COLLAPSE=4;
   const tabs=[
     ["ledger","📒",t("الدفتر")],
     ["debts","🤝",t("الديون")],
     ["arch","🗂️",t("الأرشيف")],
     ...sections.map(x=>["s:"+x.id,"📌",x.name])
   ];
-  const pick=tb=>{tab=tb[0];editRow=null;editDebt=null;intro=true;render()};
-  let nav;
-  if(tabs.length<=TAB_COLLAPSE){
-    nav=el("nav");
-    tabs.forEach(tb=>{
-      const[k,ico,label]=tb;
-      const b=el("button",tab===k?"on":"");
-      if(k.startsWith("s:"))b.classList.add("sec-tab");
-      b.append(el("span","ico",ico),document.createTextNode(label));
-      b.onclick=()=>pick(tb);
-      nav.append(b);
-    });
-  }else{
-    nav=el("div","tabmenu");
-    const row=el("div","tm-row"),hb=el("button","hamb");
-    hb.type="button";hb.setAttribute("aria-label",t("القائمة"));hb.setAttribute("aria-expanded","false");
-    hb.append(el("span"),el("span"),el("span"));
-    const cur=tabs.find(x=>x[0]===tab);
-    row.append(hb,el("span","tm-title",cur?cur[2]:""));
-    const panel=el("div","tm-panel");
-    tabs.forEach((tb,i)=>{
-      const[k,ico,label]=tb,b=el("button",tab===k?"on":"");
-      b.type="button";b.style.setProperty("--d",(i*45)+"ms");
-      b.append(el("span","ico",ico),document.createTextNode(label));
-      b.onclick=()=>pick(tb);
-      panel.append(b);
-    });
-    hb.onclick=e=>{
-      e.stopPropagation();
-      const open=!nav.classList.contains("open");
-      nav.classList.toggle("open",open);
-      hb.setAttribute("aria-expanded",String(open));
-    };
-    nav.append(row,panel);
-  }
-  app.append(nav);
+  const hT=document.getElementById("hdrTabs");
+  hT.innerHTML="";
+  tabs.forEach(([k,ico,label],i)=>{
+    const b=el("button","hdr-item"+(tab===k?" on":""),ico+" "+label);
+    b.type="button";b.style.setProperty("--d",(i*40)+"ms");
+    b.onclick=()=>{tab=k;editRow=null;editDebt=null;intro=true;render()};
+    hT.append(b);
+  });
+  const cur=tabs.find(x=>x[0]===tab);
+  document.getElementById("pageName").textContent=cur?cur[2]:"";
 
   const box=el("div",intro?"anim":"");
   intro=false;
@@ -1766,13 +1741,11 @@ function render(){
   else renderArchive(box);
   [...box.children].forEach((c,i)=>c.style.setProperty("--i",i));
   app.append(box);
-  const on=nav.querySelector(".on");
-  if(on&&nav.tagName==="NAV")nav.scrollLeft+=on.getBoundingClientRect().left+on.offsetWidth/2-nav.getBoundingClientRect().left-nav.offsetWidth/2;
 }
 
 /* القايمة تسكّر لما تكبس برا */
 document.addEventListener("click",e=>{
-  document.querySelectorAll(".tabmenu.open,.hdr-menu.open").forEach(m=>{
+  document.querySelectorAll(".hdr-menu.open").forEach(m=>{
     if(!m.contains(e.target)||e.target.closest(".hdr-panel button"))m.classList.remove("open");
   });
 });
