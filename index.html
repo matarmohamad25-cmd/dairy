@@ -968,6 +968,9 @@ function cfgInputs(cfg,ded){
     return c;
   });
   d.c.onchange=()=>{if(!touched){const def=defShow(d.c.checked,parseInt(n.value,10));checks.forEach(c=>c.checked=def.includes(c.value))}};
+  /* خانات الدفعات بتبيّن بس للأقسام يلي دفعاتها بتنخصم (أو إذا كانت معبّاية من قبل) */
+  const payVis=()=>[n,a,cs].forEach(x=>x.style.display=d.c.checked||cfg.n||cfg.a?"":"none");
+  payVis();d.c.addEventListener("change",payVis);
   return{nodes:[box,d.l,n,a,cs],ded:()=>d.c.checked,
     cfg:()=>({n:parseInt(n.value,10)||0,a:amt_(parseFloat(a.value),cs.value)||0,c:cs.value,
       show:checks.filter(c=>c.checked).map(c=>c.value)})};
@@ -1676,16 +1679,27 @@ function renderSettings(){
   out.onclick=()=>{tab=backTab;intro=true;render()};
   top.append(el("h2","","⚙️ "+t("الإعدادات")),out);
   const nav=el("nav","snav");
-  ["مصادر الدخل","الأقسام","كلمة السر"].forEach((l,i)=>{
-    const b=el("button",setTab===i?"on":"",t(l));
+  ["مصادر الدخل","الأقسام","كلمة السر",lang==="ar"?"اللغة · Language":"Language · اللغة"].forEach((l,i)=>{
+    const b=el("button",setTab===i?"on":"",i<3?t(l):l);
     b.type="button";
     b.onclick=()=>{setTab=i;intro=true;render()};
     nav.append(b);
   });
   const all=el("div"),box=el("div",intro?"anim":"");
   intro=false;
-  renderDash(all);
-  box.append(all.children[setTab]);
+  if(setTab<3){renderDash(all);box.append(all.children[setTab])}
+  else{
+    const c=el("div","card"),g=el("div","seg");
+    c.append(el("h2","","🌐 اللغة · Language"));
+    [["ar","العربية"],["en","English"]].forEach(([v,l])=>{
+      const b=el("button",lang===v?"on":"",l);
+      b.type="button";
+      b.onclick=()=>{setLang(v);render()};
+      g.append(b);
+    });
+    c.append(g);
+    box.append(c);
+  }
   app.append(top,nav,box);
 }
 
