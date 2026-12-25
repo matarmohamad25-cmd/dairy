@@ -485,12 +485,17 @@ dialog.ask .no{background:var(--surface-alt);border:1.5px solid var(--border);co
 <header>
   <div class="top-bar">
     <div class="top-actions">
-      <button id="out" class="icon-btn danger" hidden></button>
-      <button id="srcBtn" class="icon-btn" hidden></button>
+      <div class="hdr-menu">
+        <button id="menuBtn" class="hdr-burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
+        <div class="hdr-panel">
+          <button id="srcBtn" class="hdr-item" hidden></button>
+          <button id="out" class="hdr-item danger" hidden></button>
+        </div>
+      </div>
     </div>
     <div class="top-actions">
       <button id="curToggle" class="pill-btn gold num"></button>
-      <button id="lang" class="icon-btn"></button>
+      <button id="lang" class="pill-btn"></button>
     </div>
   </div>
   <div class="brand-area">
@@ -743,13 +748,6 @@ function updateCurBtn(){
   curToggle.textContent=disp==="USD"?"$ USD":"ل.ل LBP";
 }
 
-const SVG=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
-const ICON={
-  sliders:SVG('<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>'),
-  out:SVG('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'),
-  globe:SVG('<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'),
-  x:SVG('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>')
-};
 function setLang(l){
   lang=l;try{localStorage.setItem("lang",l)}catch(e){}
   document.documentElement.lang=l;
@@ -764,9 +762,9 @@ function setLang(l){
   subEl.textContent=t("دفتر الحسابات الشخصي");
   h1.textContent=t("دفتري اليومي");
   hello.textContent=(userName?t("أهلاً ")+userName+" • ":"")+t("● متصل، بياناتك محفوظة");
-  outBtn.innerHTML=ICON.out;outBtn.title=t("خروج");outBtn.setAttribute("aria-label",t("خروج"));
-  const sbtn=document.getElementById("srcBtn");sbtn.innerHTML=ICON.sliders;sbtn.title=t("الإعدادات");sbtn.setAttribute("aria-label",t("الإعدادات"));
-  langBtn.innerHTML=ICON.globe;langBtn.title=l==="ar"?"English":"العربية";langBtn.setAttribute("aria-label",langBtn.title);
+  outBtn.textContent=t("خروج");
+  document.getElementById("srcBtn").textContent="⚙️ "+t("الإعدادات");
+  langBtn.textContent=l==="ar"?"English":"العربية";
   updateCurBtn();
 }
 
@@ -1683,16 +1681,14 @@ function renderDebts(box){
 /* ---------- صفحة الإعدادات: شاشة لحالها مع شريط خاص وزر خروج ---------- */
 let backTab="ledger",setTab=0;
 function renderSettings(){
-  const top=el("div","between set-top");
-  const mk=(svg,title,cls)=>{const x=el("button","icon-btn"+(cls?" "+cls:""));x.type="button";x.innerHTML=svg;x.title=title;x.setAttribute("aria-label",title);return x};
-  const lg=mk(ICON.globe,lang==="ar"?"English":"العربية");
-  lg.onclick=()=>{setLang(lang==="ar"?"en":"ar");render()};
-  const lo=mk(ICON.out,t("خروج"),"danger");
-  lo.onclick=()=>sb.auth.signOut();
-  const out=mk(ICON.x,t("إغلاق"));
+  const top=el("div","between set-top"),out=el("button","mini",t("✕ خروج"));
+  out.type="button";
   out.onclick=()=>{tab=backTab;intro=true;render()};
+  const lg=el("button","mini",lang==="ar"?"English":"العربية");
+  lg.type="button";
+  lg.onclick=()=>{setLang(lang==="ar"?"en":"ar");render()};
   const acts=el("div","set-actions");
-  acts.append(lg,lo,out);
+  acts.append(lg,out);
   top.append(el("h2","","⚙️ "+t("الإعدادات")),acts);
   const nav=el("nav","snav");
   ["مصادر الدخل","الأقسام","كلمة السر"].forEach((l,i)=>{
@@ -1776,7 +1772,9 @@ function render(){
 
 /* القايمة تسكّر لما تكبس برا */
 document.addEventListener("click",e=>{
-  document.querySelectorAll(".tabmenu.open").forEach(m=>{if(!m.contains(e.target))m.classList.remove("open")});
+  document.querySelectorAll(".tabmenu.open,.hdr-menu.open").forEach(m=>{
+    if(!m.contains(e.target)||e.target.closest(".hdr-panel button"))m.classList.remove("open");
+  });
 });
 
 /* ---------- الحسابات وتسجيل الدخول ---------- */
@@ -1919,6 +1917,8 @@ curToggle.onclick=()=>{
   if(!outBtn.hidden)render();
 };
 outBtn.onclick=()=>sb.auth.signOut();
+{const hm=document.querySelector(".hdr-menu"),hb=document.getElementById("menuBtn");
+hb.onclick=e=>{e.stopPropagation();const o=!hm.classList.contains("open");hm.classList.toggle("open",o);hb.setAttribute("aria-expanded",String(o))};}
 document.getElementById("srcBtn").onclick=()=>{if(tab!=="dash")backTab=tab;setTab=0;tab="dash";editRow=null;editDebt=null;intro=true;render()};
 
 sb.auth.onAuthStateChange((ev,s)=>{
