@@ -69,7 +69,15 @@ body.settings main{margin-top:0;padding-top:calc(16px + env(safe-area-inset-top,
 .set-top{margin-bottom:12px}
 .set-top h2{margin:0}
 nav.snav button::before{display:none}
-.set-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.set-actions{display:flex;flex-direction:row;gap:8px}
+.icon-btn{width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:0 0 auto;transition:background .2s ease,transform .15s ease}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn:hover{background:rgba(255,255,255,.2)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.danger{color:#FFB4B4}
+.icon-btn[hidden]{display:none}
+body.settings .icon-btn{color:var(--primary);background:#fff;border-color:var(--border)}
+body.settings .icon-btn.danger{color:#B42318}
 
 /* قايمة التبويبات (لما يكثر الأقسام) */
 .tabmenu{position:sticky;top:calc(10px + env(safe-area-inset-top,0px));z-index:20;margin-bottom:16px;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:18px;padding:6px;box-shadow:var(--shadow-md)}
