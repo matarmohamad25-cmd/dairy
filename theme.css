@@ -69,3 +69,4 @@ body.settings main{margin-top:0;padding-top:calc(16px + env(safe-area-inset-top,
 .set-top{margin-bottom:12px}
 .set-top h2{margin:0}
 nav.snav button::before{display:none}
+.set-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px}

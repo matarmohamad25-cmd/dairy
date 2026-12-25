@@ -756,7 +756,7 @@ function setLang(l){
   h1.textContent=t("دفتري اليومي");
   hello.textContent=(userName?t("أهلاً ")+userName+" • ":"")+t("● متصل، بياناتك محفوظة");
   outBtn.textContent=t("خروج");
-  document.getElementById("srcBtn").textContent="⚙️ "+t("حسابي");
+  document.getElementById("srcBtn").textContent="⚙️ "+t("الإعدادات");
   langBtn.textContent=l==="ar"?"English":"العربية";
   updateCurBtn();
 }
@@ -1677,29 +1677,23 @@ function renderSettings(){
   const top=el("div","between set-top"),out=el("button","mini",t("✕ خروج"));
   out.type="button";
   out.onclick=()=>{tab=backTab;intro=true;render()};
-  top.append(el("h2","","⚙️ "+t("الإعدادات")),out);
+  const lg=el("button","mini",lang==="ar"?"English":"العربية");
+  lg.type="button";
+  lg.onclick=()=>{setLang(lang==="ar"?"en":"ar");render()};
+  const acts=el("div","set-actions");
+  acts.append(lg,out);
+  top.append(el("h2","","⚙️ "+t("الإعدادات")),acts);
   const nav=el("nav","snav");
-  ["مصادر الدخل","الأقسام","كلمة السر",lang==="ar"?"اللغة · Language":"Language · اللغة"].forEach((l,i)=>{
-    const b=el("button",setTab===i?"on":"",i<3?t(l):l);
+  ["مصادر الدخل","الأقسام","كلمة السر"].forEach((l,i)=>{
+    const b=el("button",setTab===i?"on":"",t(l));
     b.type="button";
     b.onclick=()=>{setTab=i;intro=true;render()};
     nav.append(b);
   });
   const all=el("div"),box=el("div",intro?"anim":"");
   intro=false;
-  if(setTab<3){renderDash(all);box.append(all.children[setTab])}
-  else{
-    const c=el("div","card"),g=el("div","seg");
-    c.append(el("h2","","🌐 اللغة · Language"));
-    [["ar","العربية"],["en","English"]].forEach(([v,l])=>{
-      const b=el("button",lang===v?"on":"",l);
-      b.type="button";
-      b.onclick=()=>{setLang(v);render()};
-      g.append(b);
-    });
-    c.append(g);
-    box.append(c);
-  }
+  renderDash(all);
+  box.append(all.children[setTab]);
   app.append(top,nav,box);
 }
 
