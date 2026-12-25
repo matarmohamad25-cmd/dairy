@@ -1056,8 +1056,14 @@ function renderSection(box,sec){
     el("span","lab",t(ded?"المدفوع":"الرصيد")));
   const g=el("div","stats-grid");
   const stat=(label,val)=>{const x=el("div","stat-box");x.append(el("small","",t(label)),el("b","num",val));g.append(x)};
-  stat("الدفعات",pays.length+(cfg.n?" / "+cfg.n:""));
-  stat("الأيام",String(new Set(pays.map(x=>x.day)).size));
+  /* القسم العادي: قديش دخل وقديش انصرف. قسم الدفعات (متل الجمعية): عدد الدفعات والأيام */
+  if(!ded&&!cfg.n){
+    stat("دخل",money(tt.i));
+    stat("مصروف",money(tt.e));
+  }else{
+    stat("الدفعات",pays.length+(cfg.n?" / "+cfg.n:""));
+    stat("الأيام",String(new Set(pays.map(x=>x.day)).size));
+  }
   if(cfg.n){
     const left=Math.max(0,cfg.n-pays.length);
     stat("باقي دفعات",String(left));
@@ -1608,7 +1614,8 @@ function renderDebts(box){
       const fromAll=sections.length?payFromSel():null;
       setB.onclick=async()=>{
         if(!await ask(t("تأكيد السداد الكامل؟"),true))return;
-        const c=list[0].cur||disp,amt=c==="LBP"?Math.round(cv(bal,"LBP")):Number(cv(bal,"USD").toFixed(2));
+        /* bal بعملة العرض: منحوّلو لعملة الدين */
+        const c=list[0].cur||disp,usd=disp==="LBP"?bal/RATE:bal,amt=c==="LBP"?Math.round(usd*RATE):Number(usd.toFixed(2));
         await payDebt({person:p,amount:-amt,cur:c,day:key(new Date()),note:t("✓ مسدّد"),cash:true,mine:debtSide},fromAll?fromAll.value:"");
       };
       actionBar.append(setB);
