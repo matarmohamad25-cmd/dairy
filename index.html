@@ -790,7 +790,8 @@ const curSel=v=>{
   s.value=v||"USD";
   return s;
 };
-const amt_=(v,cur)=>cur==="LBP"&&v>0&&v<100000?v*1000:v;
+/* ليرة: إذا كتبت رقم صغير (أقل من ١٠٠٠) بنعتبرو آلاف، مثلاً 50 = 50,000. الأرقام الكبيرة بتنحفظ كما هي */
+const amt_=(v,cur)=>cur==="LBP"&&v>0&&v<1000?v*1000:v;
 function hintFor(input,sel){
   const h=el("span","hint");
   const up=()=>{
