@@ -852,7 +852,9 @@ function totals(l){
 function allTotals(){
   let i=0,e=0;
   allDays().forEach(k=>{const tt=totals(itemsOf(k));i+=tt.i;e+=tt.e});
-  return{i,e};
+  /* حركات الأقسام العادية (مثل قبض فتح) وسدادات الديون من قسم ما إلها تاريخ يومي، فبنحسبها بالمجموع الكلي */
+  const sec=totals(sections.flatMap(x=>(x.items||[]).filter(y=>!y.dep&&y.a).map(y=>({t:y.t,a:y.a,cur:y.cur}))));
+  return{i:i+sec.i,e:e+sec.e};
 }
 
 /* ---------- كاش محلي: منعرض آخر بيانات فوراً ومنحدّثها بالخلفية ---------- */
