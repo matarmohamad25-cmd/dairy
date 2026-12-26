@@ -563,6 +563,8 @@ const EN={
   "وين بتنزاد؟": "Add it to?",
   "أقسامي": "Sections",
   "قسم جديد": "New section",
+  "دفعت دين لـ ": "Paid debt to ",
+  "استلمت سداد من ": "Received payment from ",
   "إغلاق": "Close",
   "القائمة": "Menu",
   "الأقسام": "Sections",
@@ -1409,7 +1411,7 @@ async function payDebt(row,secId){
   if(sec)row.cash=false;
   const d=await addDebt(row);
   if(d&&sec)await saveSection(sec,[...(sec.items||[]),{t:row.mine?"ex":"in",a:Math.abs(row.amount),cur:row.cur,
-    n:t(row.mine?"سداد دين: ":"سداد ")+row.person,day:row.day,debtId:d.id}]);
+    n:t(row.mine?"دفعت دين لـ ":"استلمت سداد من ")+row.person,day:row.day,debtId:d.id}]);
 }
 
 async function addDebt(row){
