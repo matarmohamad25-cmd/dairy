@@ -564,7 +564,8 @@ const EN={
   "أقسامي": "Sections",
   "قسم جديد": "New section",
   "الأشهر المحفوظة": "Saved months",
-  "أشهر مغلقة": "closed months",
+  "محفوظ": "saved",
+  "ما في شي محفوظ لسا. أول ما يخلص أسبوع بينحفظ هون.": "Nothing saved yet. Once a week ends, it will be saved here.",
   "ما في أشهر محفوظة لسا. أول ما يخلص الشهر بينحفظ هون.": "No saved months yet. Once the month ends, it will be saved here.",
   "دفعت دين لـ ": "Paid debt to ",
   "استلمت سداد من ": "Received payment from ",
@@ -1352,30 +1353,49 @@ function renderLedger(box){
 
 /* ---------- الأرشيف ---------- */
 const openM={};
+/* كرت أسبوع: نفس الشكل القديم */
+function weekCard(w,ks){
+  const wt=totals(ks.flatMap(k=>itemsOf(k))),wnet=wt.i-wt.e;
+  const sun=parse(w);sun.setDate(sun.getDate()+6);
+  const wd=el("details","person-card");
+  if(openW[w])wd.open=true;
+  wd.ontoggle=()=>openW[w]=wd.open;
+  const ws=el("summary"),wl=el("div");
+  wl.append(el("b","",dl(w)+t(" ← ")+dl(key(sun))),el("span","lab"," • "+ks.length+" "+t("أيام")));
+  ws.append(wl,el("span","badge num "+(wnet>=0?"in":"ex"),(wnet>=0?"+":"")+money(wnet)));
+  const wb=el("div");
+  ks.forEach(k=>{const sub=dayCard(k,itemsOf(k),true);sub.classList.add("sub");wb.append(sub)});
+  wd.append(ws,wb);
+  return wd;
+}
 function renderArchive(box){
-  const curM=key(new Date()).slice(0,7),months={};
-  allDays().forEach(k=>{const m=k.slice(0,7);if(m!==curM)(months[m]=months[m]||[]).push(k)});
-  const list=Object.keys(months).sort().reverse();
+  const curM=key(new Date()).slice(0,7),wk=key(monday(new Date()));
+  const curWeeks={},months={};
+  allDays().forEach(k=>{
+    const m=k.slice(0,7);
+    if(m===curM){const w=key(monday(parse(k)));if(w!==wk)(curWeeks[w]=curWeeks[w]||[]).push(k)}
+    else (months[m]=months[m]||[]).push(k);
+  });
+  const weekList=Object.keys(curWeeks).sort().reverse(),monthList=Object.keys(months).sort().reverse();
   const h=el("h3");
-  h.append(el("span","",t("الأشهر المحفوظة")),el("span","badge neutral num",list.length+" "+t("أشهر مغلقة")));
+  h.append(el("span","",t("الأرشيف")),el("span","badge neutral num",(weekList.length+monthList.length)+" "+t("محفوظ")));
   box.append(h);
-
-  if(!list.length){
-    box.append(el("div","card msg",t("ما في أشهر محفوظة لسا. أول ما يخلص الشهر بينحفظ هون.")));
+  if(!weekList.length&&!monthList.length){
+    box.append(el("div","card msg",t("ما في شي محفوظ لسا. أول ما يخلص أسبوع بينحفظ هون.")));
     return;
   }
-
-  list.forEach(mo=>{
+  /* أسابيع الشهر الحالي: عادي */
+  weekList.forEach(w=>box.append(weekCard(w,curWeeks[w].sort().reverse())));
+  /* الأشهر المقفلة: كل شهر بيجمع أسابيعو ومجموعو */
+  monthList.forEach(mo=>{
     const mdays=months[mo].sort().reverse(),tt=totals(mdays.flatMap(k=>itemsOf(k))),net=tt.i-tt.e;
     const [yy,mm]=mo.split("-");
     const det=el("details","person-card");
     if(openM[mo])det.open=true;
     det.ontoggle=()=>openM[mo]=det.open;
-
     const sum=el("summary"),left=el("div");
     left.append(el("b","",MON[Number(mm)-1]+" "+yy));
     sum.append(left,el("span","badge num "+(net>=0?"in":"ex"),(net>=0?"+":"")+money(net)));
-
     const body=el("div");
     const st=el("div","stats-grid");
     st.style.marginTop="12px";
@@ -1383,24 +1403,9 @@ function renderArchive(box){
     const s2=el("div","stat-box");s2.append(el("small","",t("المصروف")),el("b","ex num","-"+money(tt.e)));
     st.append(s1,s2);
     body.append(st);
-
-    /* الأسابيع جوا الشهر */
     const weeks={};
     mdays.forEach(k=>{const w=key(monday(parse(k)));(weeks[w]=weeks[w]||[]).push(k)});
-    Object.keys(weeks).sort().reverse().forEach(w=>{
-      const ks=weeks[w].sort().reverse(),wt=totals(ks.flatMap(k=>itemsOf(k))),wnet=wt.i-wt.e;
-      const sun=parse(w);sun.setDate(sun.getDate()+6);
-      const wd=el("details","person-card");
-      if(openW[w])wd.open=true;
-      wd.ontoggle=()=>openW[w]=wd.open;
-      const ws=el("summary"),wl=el("div");
-      wl.append(el("b","",dl(w)+t(" ← ")+dl(key(sun))),el("span","lab"," • "+ks.length+" أيام"));
-      ws.append(wl,el("span","badge num "+(wnet>=0?"in":"ex"),(wnet>=0?"+":"")+money(wnet)));
-      const wb=el("div");
-      ks.forEach(k=>{const sub=dayCard(k,itemsOf(k),true);sub.classList.add("sub");wb.append(sub)});
-      wd.append(ws,wb);
-      body.append(wd);
-    });
+    Object.keys(weeks).sort().reverse().forEach(w=>body.append(weekCard(w,weeks[w].sort().reverse())));
     det.append(sum,body);
     box.append(det);
   });
