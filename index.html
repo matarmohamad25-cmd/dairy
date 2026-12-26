@@ -961,7 +961,7 @@ async function setSecCfg(id,cfg,ded){
 }
 /* خانات يلي بيختار صاحب القسم إنو تبيّن فوق */
 const SHOW=[["total","المجموع"],["in","دخل"],["ex","مصروف"],["pays","الدفعات"],["days","الأيام"]];
-const defShow=(ded,n)=>ded||n?["total","pays","days"]:["total","in","ex"];
+const defShow=(ded,n)=>ded||n?["total","in","ex","pays","days"]:["total","in","ex"];
 function cfgInputs(cfg,ded){
   const n=el("input","full"),a=el("input","full"),cs=curSel(cfg.c||disp),d=dedCheck(ded);
   n.type=a.type="number";n.min=1;a.step="any";a.min=0;
