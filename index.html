@@ -1906,6 +1906,8 @@ hb.onclick=e=>{
 };}
 document.getElementById("srcBtn").onclick=()=>{if(tab!=="dash")backTab=tab;setTab=0;tab="dash";editRow=null;editDebt=null;intro=true;render()};
 
+/* إذا في جلسة محفوظة، بنبيّن القايمة فوراً ومنخلّيها تختفي لحدّ ما Supabase يرد */
+try{if(Object.keys(localStorage).some(k=>k.startsWith("sb-")&&k.endsWith("-auth-token"))){outBtn.hidden=false;document.getElementById("srcBtn").hidden=false}}catch(e){}
 sb.auth.onAuthStateChange((ev,s)=>{
   if(ev==="PASSWORD_RECOVERY"){showReset();return}
   if(s){
