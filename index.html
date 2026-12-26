@@ -563,6 +563,9 @@ const EN={
   "وين بتنزاد؟": "Add it to?",
   "أقسامي": "Sections",
   "قسم جديد": "New section",
+  "الأشهر المحفوظة": "Saved months",
+  "أشهر مغلقة": "closed months",
+  "ما في أشهر محفوظة لسا. أول ما يخلص الشهر بينحفظ هون.": "No saved months yet. Once the month ends, it will be saved here.",
   "دفعت دين لـ ": "Paid debt to ",
   "استلمت سداد من ": "Received payment from ",
   "إغلاق": "Close",
@@ -841,8 +844,11 @@ const debtItems=k=>debts.filter(x=>x.cash&&x.day===k&&!(x.mine&&Number(x.amount)
 });
 /* دفعات الأقسام يلي بتنخصم من الرصيد (dep) بتبيّن بالدفتر للقراءة فقط */
 const depItems=k=>sections.flatMap(s=>(s.items||[]).filter(i=>i.dep&&i.day===k).map(i=>({t:"ex",a:i.a,cur:i.cur,n:s.name+(i.n?" — "+i.n:""),debt:true})));
-const itemsOf=k=>(days[k]||[]).concat(debtItems(k),depItems(k));
-const allDays=()=>[...new Set([...Object.keys(days),...debts.filter(x=>x.cash&&!(x.mine&&Number(x.amount)>0)).map(x=>x.day),...sections.flatMap(s=>(s.items||[]).filter(i=>i.dep).map(i=>i.day))])];
+const secItems=k=>sections.flatMap(s=>(s.items||[]).filter(i=>!i.dep&&i.day===k).map(i=>({t:i.t,a:i.a,cur:i.cur,n:s.name+(i.n?" — "+i.n:""),sec:true,debt:true})));
+const itemsOf=k=>(days[k]||[]).concat(debtItems(k),depItems(k),secItems(k));
+const allDays=()=>[...new Set([...Object.keys(days),...debts.filter(x=>x.cash&&!(x.mine&&Number(x.amount)>0)).map(x=>x.day),...sections.flatMap(s=>(s.items||[]).filter(i=>i.day).map(i=>i.day))])];
+/* الأيام الكاملة للشهر الحالي بس (الدفتر بيتصفّر كل شهر) */
+const monthDays=()=>{const m=key(new Date()).slice(0,7);return allDays().filter(k=>k.slice(0,7)===m)};
 
 function totals(l){
   let i=0,e=0;
@@ -851,10 +857,8 @@ function totals(l){
 }
 function allTotals(){
   let i=0,e=0;
-  allDays().forEach(k=>{const tt=totals(itemsOf(k));i+=tt.i;e+=tt.e});
-  /* حركات الأقسام العادية (مثل قبض فتح) وسدادات الديون من قسم ما إلها تاريخ يومي، فبنحسبها بالمجموع الكلي */
-  const sec=totals(sections.flatMap(x=>(x.items||[]).filter(y=>!y.dep&&y.a).map(y=>({t:y.t,a:y.a,cur:y.cur}))));
-  return{i:i+sec.i,e:e+sec.e};
+  monthDays().forEach(k=>{const tt=totals(itemsOf(k));i+=tt.i;e+=tt.e});
+  return{i,e};
 }
 
 /* ---------- كاش محلي: منعرض آخر بيانات فوراً ومنحدّثها بالخلفية ---------- */
@@ -1200,7 +1204,7 @@ function txRow(k,idx,x){
   const amtEl=el("div","row-amt num "+(x.t==="in"?"in":"ex"),amtStr);
   right.append(amtEl);
 
-  if(!x.debt){
+  if(!x.debt&&!x.sec){
     const acts=el("div","row-actions");
     const ed=el("button","mini",t("تعديل"));
     ed.onclick=()=>{editRow={k,i:idx};render()};
@@ -1322,7 +1326,7 @@ function renderLedger(box){
   wh.append(el("span","",t("أسبوع ")+dl(wk)),el("span","badge in",t("مفتوح")));
   box.append(wh);
 
-  const cur=allDays().filter(k=>key(monday(parse(k)))===wk).sort().reverse();
+  const cur=monthDays().filter(k=>key(monday(parse(k)))===wk).sort().reverse();
   if(!cur.length){
     box.append(el("div","card msg",t("ما في حركات هالأسبوع، ضيف أول حركة من فوق ↑")));
   }else{
@@ -1347,32 +1351,29 @@ function renderLedger(box){
 }
 
 /* ---------- الأرشيف ---------- */
+const openM={};
 function renderArchive(box){
-  const wk=key(monday(new Date())),weeks={};
-  allDays().forEach(k=>{
-    const m=key(monday(parse(k)));
-    if(m!==wk)(weeks[m]=weeks[m]||[]).push(k);
-  });
-  const list=Object.keys(weeks).sort().reverse();
+  const curM=key(new Date()).slice(0,7),months={};
+  allDays().forEach(k=>{const m=k.slice(0,7);if(m!==curM)(months[m]=months[m]||[]).push(k)});
+  const list=Object.keys(months).sort().reverse();
   const h=el("h3");
-  h.append(el("span","",t("الأسابيع المحفوظة")),el("span","badge neutral num",list.length+" "+t("أسابيع مغلقة")));
+  h.append(el("span","",t("الأشهر المحفوظة")),el("span","badge neutral num",list.length+" "+t("أشهر مغلقة")));
   box.append(h);
 
   if(!list.length){
-    box.append(el("div","card msg",t("ما في أسابيع محفوظة لسا. أول ما يخلص أسبوعك الحالي بينحفظ هون.")));
+    box.append(el("div","card msg",t("ما في أشهر محفوظة لسا. أول ما يخلص الشهر بينحفظ هون.")));
     return;
   }
 
-  list.forEach(m=>{
-    const sun=parse(m);sun.setDate(sun.getDate()+6);
-    const ks=weeks[m].sort().reverse(),all=ks.flatMap(k=>itemsOf(k)),tt=totals(all),net=tt.i-tt.e;
+  list.forEach(mo=>{
+    const mdays=months[mo].sort().reverse(),tt=totals(mdays.flatMap(k=>itemsOf(k))),net=tt.i-tt.e;
+    const [yy,mm]=mo.split("-");
     const det=el("details","person-card");
-    if(openW[m])det.open=true;
-    det.ontoggle=()=>openW[m]=det.open;
+    if(openM[mo])det.open=true;
+    det.ontoggle=()=>openM[mo]=det.open;
 
-    const sum=el("summary");
-    const left=el("div");
-    left.append(el("b","",dl(m)+t(" ← ")+dl(key(sun))),el("span","lab"," • "+ks.length+" أيام"));
+    const sum=el("summary"),left=el("div");
+    left.append(el("b","",MON[Number(mm)-1]+" "+yy));
     sum.append(left,el("span","badge num "+(net>=0?"in":"ex"),(net>=0?"+":"")+money(net)));
 
     const body=el("div");
@@ -1383,10 +1384,22 @@ function renderArchive(box){
     st.append(s1,s2);
     body.append(st);
 
-    ks.forEach(k=>{
-      const sub=dayCard(k,itemsOf(k),true);
-      sub.classList.add("sub");
-      body.append(sub);
+    /* الأسابيع جوا الشهر */
+    const weeks={};
+    mdays.forEach(k=>{const w=key(monday(parse(k)));(weeks[w]=weeks[w]||[]).push(k)});
+    Object.keys(weeks).sort().reverse().forEach(w=>{
+      const ks=weeks[w].sort().reverse(),wt=totals(ks.flatMap(k=>itemsOf(k))),wnet=wt.i-wt.e;
+      const sun=parse(w);sun.setDate(sun.getDate()+6);
+      const wd=el("details","person-card");
+      if(openW[w])wd.open=true;
+      wd.ontoggle=()=>openW[w]=wd.open;
+      const ws=el("summary"),wl=el("div");
+      wl.append(el("b","",dl(w)+t(" ← ")+dl(key(sun))),el("span","lab"," • "+ks.length+" أيام"));
+      ws.append(wl,el("span","badge num "+(wnet>=0?"in":"ex"),(wnet>=0?"+":"")+money(wnet)));
+      const wb=el("div");
+      ks.forEach(k=>{const sub=dayCard(k,itemsOf(k),true);sub.classList.add("sub");wb.append(sub)});
+      wd.append(ws,wb);
+      body.append(wd);
     });
     det.append(sum,body);
     box.append(det);
